@@ -498,7 +498,8 @@
                     wrapper.scrollTop = wrapper.scrollHeight;
                     
                     isProcessing = false;
-                    btnDeploy.innerHTML = `🚀 Mulai Deploy Sekarang`;
+                    btnText.innerText = `🚀 Mulai Deploy Sekarang`;
+                    spinner.classList.add('hidden');
                     btnDeploy.disabled = false;
                     btnDeploy.classList.remove('opacity-70', 'cursor-not-allowed');
                 }

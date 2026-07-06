@@ -95,6 +95,7 @@ def execute_deploy():
     env_content = data.get('env', '').strip()
     domain = data.get('domain', '').strip()  # Ambil input domain baru
     username = data.get('username', 'root')
+    return
 
     if not all([ip, password, github_link, perintah_mentah, port]):
         return jsonify({'status': 'error', 'log': 'Semua field utama harus diisi!'}), 400
@@ -186,7 +187,7 @@ def execute_deploy():
         err = stderr.read().decode('utf-8')
 
         full_log = f"--- VARIABEL OTOMATIS ---\nTarget Dir: {target_dir}\nPort: {port}\n\n"
-        full_log += f"--- OUTPUT TANGGAPAN ---\n{out}\n"
+        full_log += f"--- OUTPUT TANGGAPAN ---\n{out}\n\n\n"
 
         if err:
             full_log += f"--- PESAN ERROR / PERINGATAN ---\n{err}"
@@ -452,7 +453,7 @@ if __name__ == '__main__':
             # 5. Buat Template Global
             template = Template(
                 nama_teknologi='Python Flask (Gunicorn)',
-                perintah_default='mkdir -p /deployin && cd /deployin && mkdir -p flask && cd flask && rm -rf {target_dir} && git clone {github_link} {target_dir} && sudo apt update && sudo apt upgrade -y && sudo apt install python3-pip python3-venv -y && cd {target_dir} && python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt && pip install gunicorn && sudo ufw allow {port} && gunicorn --bind 0.0.0.0:{port} app:app --daemon',
+                perintah_default='mkdir -p /deployin && cd /deployin && mkdir -p flask && cd flask && rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && {env} sudo apt update && sudo apt upgrade -y && sudo apt install python3-pip python3-venv nginx -y && python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt && pip install gunicorn && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && gunicorn --bind {port_bind} app:app --daemon && {nginx_configuration}',
                 is_global=True
             )
             db.session.add(template)
