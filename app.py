@@ -6,7 +6,13 @@ import paramiko
 from models import app, db, User, Feedback, DeploymentLog, Template
 import json
 from sqlalchemy import func
-import textwrap
+from werkzeug.security import generate_password_hash
+import subprocess
+import socket
+import os
+import tempfile
+import uuid
+
 
 # --- KONFIGURASI FLASK-LOGIN ---
 login_manager = LoginManager()
@@ -78,8 +84,300 @@ def get_template(template_id):
 
     return jsonify({'status': 'error', 'message': 'Template tidak ditemukan'}), 404
 
+def is_local_target(target_ip: str) -> bool:
+    """
+    Mengecek apakah IP tujuan adalah server yang sama.
+    """
 
-# --- API UNTUK MENGEKSEKUSI SSH (TAHAP 4) ---
+    try:
+        target_ip = target_ip.strip()
+        local_ips = {
+            "127.0.0.1",
+            "localhost",
+            "::1"
+        }
+        # Hostname
+        try:
+            local_ips.update(socket.gethostbyname_ex(socket.gethostname())[2])
+        except Exception:
+            pass
+
+        # Semua IP interface Linux
+        try:
+            result = subprocess.run(
+                ["hostname", "-I"],
+                capture_output=True,
+                text=True
+            )
+
+            if result.returncode == 0:
+                for ip in result.stdout.split():
+                    local_ips.add(ip.strip())
+
+        except Exception:
+            pass
+
+        return target_ip in local_ips
+
+    except Exception:
+        return False
+
+def create_temp_deploy_script(script_content: str):
+    """
+    Membuat temporary bash script deployment.
+    """
+    temp = tempfile.NamedTemporaryFile(
+        mode="w",
+        delete=False,
+        suffix=".sh",
+        newline='\n'  # <--- Tambahkan ini agar aman saat dikirim ke Linux
+    )
+
+    temp.write(
+        "#!/bin/bash\n"
+        "set -e\n"
+        "set -o pipefail\n\n"
+    )
+
+    temp.write(script_content)
+    temp.close()
+    os.chmod(temp.name, 0o755)
+    return temp.name
+
+def validate_bash_script(script_path):
+    """
+    Mengecek syntax bash sebelum dijalankan.
+    """
+    if os.name == "nt":
+        return subprocess.CompletedProcess(
+            args=[],
+            returncode=0,
+            stdout="",
+            stderr=""
+        )
+
+    result = subprocess.run(
+        ["bash", "-n", script_path],
+        capture_output=True,
+        text=True
+    )
+    return result
+
+def run_local_deploy(_, password, script_path, timeout=1800):
+    """
+    Menjalankan deployment di server yang sama.
+    """
+    if os.name == "nt":
+        raise RuntimeError(
+            "Local Deploy hanya tersedia pada Linux."
+        )
+
+    result = subprocess.run(
+        ["sudo", "-S", "bash", script_path],
+        input=password + "\n",
+        capture_output=True,
+        text=True,
+        timeout=timeout
+    )
+
+    return (
+        result.returncode,
+        result.stdout,
+        result.stderr
+    )
+
+def run_remote_deploy(
+    ssh,
+    password,
+    script_path,
+    timeout=1800
+):
+    """
+    Upload temporary bash script ke server tujuan
+    kemudian menjalankannya.
+    """
+    sftp=None
+    try:
+        sftp = ssh.open_sftp()
+
+        remote_script = f"/tmp/deploy_{uuid.uuid4().hex}.sh"
+        sftp.put(script_path, remote_script)
+        sftp.chmod(remote_script, 0o755)
+        perintah_remote = f"echo '{password}' | sudo -S bash {remote_script}"
+
+        try:
+            stdin, stdout, stderr = ssh.exec_command(perintah_remote, timeout=timeout)
+            channel = stdout.channel
+
+            # --- LOGIKA PENANGANAN TIMEOUT SECARA MANUAL ---
+            import time
+            start_time = time.time()
+
+            # Tunggu sampai status keluar (exit status) siap,
+            # ATAU batalkan jika waktu tunggu melebihi batasan timeout
+            while not channel.exit_status_ready():
+                # Periksa apakah sudah melewati batas timeout
+                if time.time() - start_time > timeout:
+                    return -200, "Remote Startup OK (Timeout reached as expected)", ""
+
+                # Istirahat sebentar (0.1 detik) agar CPU server Flask tidak bekerja 100%
+                time.sleep(0.1)
+
+            exit_status = stdout.channel.recv_exit_status()
+            out = stdout.read().decode()
+            err = stderr.read().decode()
+        except socket.timeout:
+            return -200, "Remote Startup OK (Timeout reached as expected)", ""
+
+        ssh.exec_command(f"echo '{password}' | sudo -S rm -f {remote_script}")
+        sftp.close()
+
+        return exit_status, out, err
+    finally:
+        # Jika terjadi timeout, file remote dibersihkan di sini agar tidak tertinggal
+        try:
+            ssh.exec_command(f"echo '{password}' | sudo -S rm -f {remote_script}")
+        except Exception:
+            pass
+
+        if sftp:
+            sftp.close()
+
+
+def verify_startup(
+        execute_command,
+        startup_command,
+        production_command,
+        password,
+        ssh,
+        timeout=10
+):
+    # Inisialisasi variabel agar bisa diakses di blok finally jika terjadi error di awal
+    startup_path = None
+    production_path = None
+
+    try:
+        # 1. Buat File script deployment sementara
+        startup_path = create_temp_deploy_script(startup_command)
+        production_path = create_temp_deploy_script(production_command)
+
+        # 2. Jalankan startup command
+        try:
+            status, out, err = execute_command(
+                ssh,
+                password,
+                startup_path,
+                timeout=3
+            )
+
+            # --- CEK PENANDA TIMEOUT REMOTE ---
+            if status == -200:
+                status, out, err = 0, out, ""
+
+            # Jika perintah selesai dengan status error sungguhan sebelum timeout
+            elif status != 0:
+                return status, out, err
+
+        except subprocess.TimeoutExpired:
+            # PENTING: Untuk startup script (misal menjalankan server),
+            # jika terjadi timeout, itu tandanya aplikasi BERHASIL menyala dan bertahan hidup!
+            status, out, err = 0, "Startup OK (Timeout reached as expected)", ""
+
+        except Exception as e:
+            # Menangkap error jaringan atau eksekusi lainnya pada tahap startup
+            return 1, "", f"Gagal mengeksekusi startup: {str(e)}"
+
+        # TODO: kill process startup (Jika dijalankan lokal/remote via background process)
+
+        # 3. Jalankan production command
+        status, out, err = execute_command(
+            ssh,
+            password,
+            production_path,
+            timeout=timeout
+        )
+        return status, out, err
+
+    except Exception as main_error:
+        # Menangkap error global jika ada kegagalan tak terduga
+        return 1, "", f"Terjadi kesalahan pada alur verifikasi: {str(main_error)}"
+
+    finally:
+        # 4. PEMBERSIHAN MUTLAK: File sementara lokal wajib dihapus dalam kondisi apa pun
+        try:
+            if startup_path and os.path.exists(startup_path):
+                os.remove(startup_path)
+        except Exception:
+            pass
+
+        try:
+            if production_path and os.path.exists(production_path):
+                os.remove(production_path)
+        except Exception:
+            pass
+
+def execute_nginx(
+    domain,
+    port,
+    local,
+    password=None,
+    ssh=None
+):
+    """
+    Membuat konfigurasi nginx lalu reload.
+    """
+
+    config_name = domain.replace(".", "-")
+
+    script = f"""
+mkdir -p /etc/nginx/sites-available
+mkdir -p /etc/nginx/sites-enabled
+
+cat >/etc/nginx/sites-available/{config_name} <<'EOF'
+server {{
+    listen 80;
+    server_name {domain};
+
+    location / {{
+        proxy_pass http://127.0.0.1:{port};
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }}
+}}
+EOF
+
+ln -sfn \
+/etc/nginx/sites-available/{config_name} \
+/etc/nginx/sites-enabled/{config_name}
+
+rm -f /etc/nginx/sites-enabled/default || true
+
+nginx -t
+
+systemctl reload nginx
+"""
+
+    script_path = create_temp_deploy_script(script)
+    try:
+        if local:
+            return run_local_deploy(
+                None,
+                password,
+                script_path,
+            )
+        else:
+            return run_remote_deploy(
+                ssh,
+                password,
+                script_path
+            )
+    finally:
+        if os.path.exists(script_path):
+            os.remove(script_path)
+
 # --- API UNTUK MENGEKSEKUSI SSH (TAHAP 4 & LOGIKA PORT) ---
 @app.route('/api/execute_deploy', methods=['POST'])
 @login_required
@@ -89,16 +387,58 @@ def execute_deploy():
     ip = data.get('ip')
     password = data.get('password')
     github_link = data.get('github_link')
-    perintah_mentah = data.get('perintah')
-    port = data.get('port', '')
+    port = str(data.get('port','')).strip()  # Pastikan bertipe string dan bersih dari spasi
     kill_port = data.get('kill_port', False)  # Menangkap perintah dari kotak dialog
     env_content = data.get('env', '').strip()
     domain = data.get('domain', '').strip()  # Ambil input domain baru
     username = data.get('username', 'root')
-    return
+    host = "127.0.0.1" if domain else "0.0.0.0"
 
-    if not all([ip, password, github_link, perintah_mentah, port]):
+    template = Template.query.get(template_id)
+
+    if not template:
+        return jsonify({
+            "status": "error",
+            "log": "Template tidak ditemukan."
+        }), 404
+
+    # Ambil data dari database
+    perintah_mentah = template.perintah_default
+    startup_command = template.startup_command
+    production_command = template.production_command
+
+    if not all([ip, password, github_link, perintah_mentah, startup_command, production_command, port]):
         return jsonify({'status': 'error', 'log': 'Semua field utama harus diisi!'}), 400
+
+    # Check apakah ini dijalankan dilocal
+    is_local = is_local_target(ip)
+
+
+    # ─── VALIDASI PROTEKSI PORT VITAL VPS (BACKEND PROTECTION) ───
+    # Daftar port kritis sistem, panel admin, proxy, dan database utama
+    PORT_KRITIS = {
+        "22": "SSH (Akses Remote Utama VPS)",
+        "80": "HTTP Web Server (Nginx / Apache)",
+        "443": "HTTPS Web Server Secure (SSL/TLS)",
+        "3306": "MySQL / MariaDB Database",
+        "5432": "PostgreSQL Database",
+        "6379": "Redis Cache System",
+        "27017": "MongoDB Database",
+        "9000": "PHP-FPM / Port Utama Management Service",
+        "9050": "Tor / Proxy Core Service",
+        "8888": "Web Panel Admin (aaPanel / CyberPanel)",
+        "2083": "cPanel Web Panel",
+        "2087": "WHM Admin Panel"
+    }
+
+    if port in PORT_KRITIS:
+        pesan_blokir = (
+            f"[DEPLOYIN SECURITY] ❌ Eksekusi dibatalkan! "
+            f"Port {port} dideteksi sebagai port vital VPS untuk layanan: {PORT_KRITIS[port]}. "
+            f"Port ini dilarang keras untuk dimatikan (kill) demi menjaga stabilitas server."
+        )
+        return jsonify({'status': 'error', 'log': pesan_blokir}), 403
+    # ─────────────────────────────────────────────────────────────
 
     # 1. LOGIKA PEMBENTUKAN TARGET DIR
     # Mengambil username dan nama repo dari link GitHub
@@ -121,98 +461,177 @@ def execute_deploy():
         perintah_awal = f"fuser -k {port}/tcp || true ; "
 
     # 3. KUSTOMISASI PEMBUATAN FILE .ENV OTOMATIS
-    perintah_env = ""
+    perintah_env = ": &&"
     if env_content:
         # Menggunakan ./.env agar file dibuat di dalam folder apa pun yang sedang aktif (CD) saat itu
         env_aman = env_content.replace("'", "'\\''")
-        perintah_env = f"\necho '{env_aman}' > ./.env\n"
-
-    # 4. LOGIKA BARU: OTOMASI NGINX REVERSE PROXY
-    if domain:
-        port_bind = f"127.0.0.1:{port}"
-
-        # Format string Nginx biasa, biarkan lekukannya rapi mengikuti Python Anda
-        teks_konfigurasi_nginx = f"""server {{
-                    listen 80;
-                    server_name {domain};
-
-                    location / {{
-                        proxy_pass http://127.0.0.1:{port};
-                        proxy_set_header Host \$host;
-                        proxy_set_header X-Real-IP \$remote_addr;
-                        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-                        proxy_set_header X-Forwarded-Proto \$scheme;
-                    }}
-                }}"""
-        # Amankan tanda petik satu (') jika ada di teks konfigurasi
-        nginx_aman = teks_konfigurasi_nginx.replace("'", "'\\''")
-
-        # Kita gunakan echo untuk menulis file ke sites-available. Dijamin tidak akan memicu error EOF!
-        perintah_nginx = f"""
-                    sudo apt install nginx -y || true
-                    sudo mkdir -p /etc/nginx/sites-available
-                    sudo echo '{nginx_aman}' | sudo tee /etc/nginx/sites-available/{target_dir} > /dev/null
-                    sudo ln -sf /etc/nginx/sites-available/{target_dir} /etc/nginx/sites-enabled/
-                    sudo rm -f /etc/nginx/sites-enabled/default || true
-                    sudo systemctl restart nginx
-                """
-    else:
-        # Jika domain KOSONG, gunicorn langsung dibuka ke publik, Nginx dikosongkan (string kosong)
-        port_bind = f"0.0.0.0:{port}"
-        perintah_nginx = "true"
+        # perintah_env = f"echo '{env_aman}' > ./.env && "
+        perintah_env = f"printf '%s' '{env_aman}' > ./.env && "
 
     # 5. MENGGANTI VARIABEL DI TEMPLATE PERINTAH
     perintah_siap_eksekusi = perintah_mentah.replace('{github_link}', github_link)
     perintah_siap_eksekusi = perintah_siap_eksekusi.replace('{target_dir}', target_dir)
     perintah_siap_eksekusi = perintah_siap_eksekusi.replace('{port}', str(port))
     perintah_siap_eksekusi = perintah_siap_eksekusi.replace('{env}', perintah_env)
-    perintah_siap_eksekusi = perintah_siap_eksekusi.replace('{port_bind}', port_bind)
-    perintah_siap_eksekusi = perintah_siap_eksekusi.replace('{nginx_configuration}', perintah_nginx)
+    perintah_siap_eksekusi = perintah_siap_eksekusi.replace('{host}', host)
+
+    # 6. MENGGANTI VARIABEL DI TEMPLATE PERINTAH
+    startup_command = startup_command.replace('{host}', host)
+    startup_command = startup_command.replace('{port}', str(port))
+    startup_command = startup_command.replace('{target_dir}', target_dir)
+
+    production_command = production_command.replace('{host}', host)
+    production_command = production_command.replace('{port}', str(port))
+    production_command = production_command.replace('{target_dir}', target_dir)
 
     # Gabungkan perintah matikan port dengan perintah template
     perintah_final = perintah_awal + perintah_siap_eksekusi
 
-    ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    script_path = create_temp_deploy_script(perintah_final)
 
-    try:
-        ssh.connect(hostname=ip, port=22, username=username, password=password, timeout=10)
-        status_deploy = 'success'
-        
-        # Eksekusi perintah final di VPS
-        stdin, stdout, stderr = ssh.exec_command(perintah_final)
-        exit_status = stdout.channel.recv_exit_status()
+    check = validate_bash_script(script_path)
 
-        out = stdout.read().decode('utf-8')
-        err = stderr.read().decode('utf-8')
-
-        full_log = f"--- VARIABEL OTOMATIS ---\nTarget Dir: {target_dir}\nPort: {port}\n\n"
-        full_log += f"--- OUTPUT TANGGAPAN ---\n{out}\n\n\n"
-
-        if err:
-            full_log += f"--- PESAN ERROR / PERINGATAN ---\n{err}"
+    if check.returncode != 0:
+        os.remove(script_path)
 
         return jsonify({
-            'status': 'success' if exit_status == 0 else 'warning',
-            'log': full_log
+            "status": "error",
+            "log": check.stderr
         })
 
+    ssh = None
+    try:
+        status_deploy = "success"
+        if is_local:
+            deploy_mode = "LOCAL"
+
+            exit_status, out, err = run_local_deploy(
+                None,
+                password,
+                script_path,
+            )
+
+            # 2. Cek apakah deployment utama berhasil sebelum lanjut ke verify_startup
+            if exit_status == 0:
+                v_status, v_out, v_err = verify_startup(run_local_deploy, startup_command, production_command, password, ssh)
+
+                # Gabungkan output agar log tetap lengkap
+                out += f"\n--- STARTUP LOG ---\n{v_out}"
+                if v_err:
+                    err += f"\n--- STARTUP ERROR ---\n{v_err}"
+
+                # Jika verify_startup gagal, timpa status utama menjadi gagal
+                if v_status != 0:
+                    exit_status = v_status
+
+        else:
+            ssh= paramiko.SSHClient()
+            ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            ssh.connect(
+                hostname=ip,
+                username=username,
+                password=password,
+                timeout=10,
+                port=22
+            )
+            deploy_mode = "REMOTE"
+            exit_status, out, err = run_remote_deploy(
+                ssh,
+                password,
+                script_path,
+                timeout=100
+            )
+            if exit_status == 0:
+                v_status, v_out, v_err = verify_startup(run_remote_deploy, startup_command, production_command, password, ssh)
+                # Gabungkan output agar log tetap lengkap
+                out += f"\n--- STARTUP LOG ---\n{v_out}"
+                if v_err:
+                    err += f"\n--- STARTUP ERROR ---\n{v_err}"
+
+                # Jika verify_startup gagal, timpa status utama menjadi gagal
+                if v_status != 0:
+                    exit_status = v_status
+
+        full_log = (
+            f"--- DEPLOY MODE ---\n"
+            f"{deploy_mode}\n\n"
+            f"--- VARIABEL OTOMATIS ---\n"
+            f"Target Dir : {target_dir}\n"
+            f"Port       : {port}\n\n"
+            f"--- OUTPUT ---\n"
+            f"{out}\n"
+        )
+
+
+
+        if err.strip() and exit_status != 0:
+            full_log += (
+                "\n--- ERROR / WARNING ---\n"
+                f"{err}"
+            )
+
+        status_deploy = "success" if exit_status == 0 else "fail"
+
+        if exit_status == 0 and domain:
+            nginx_status, nginx_out, nginx_err = execute_nginx(
+                domain=domain,
+                port=port,
+                local=is_local,
+                password=password,
+                ssh=ssh
+            )
+
+            if nginx_status != 0:
+                status_deploy = "fail"  # <-- Tambahkan ini agar sinkron dengan database log
+                return jsonify({
+                    "status": "error",
+                    "log": nginx_err or nginx_out
+                })
+
+        return jsonify({
+            "status": "success" if exit_status == 0 else "warning",
+            "log": full_log
+        })
+
+
+
     except paramiko.AuthenticationException:
-        status_deploy = 'fail'
-        return jsonify({'status': 'error', 'log': 'Autentikasi gagal. Periksa IP atau Password VPS.'})
+        status_deploy = "fail"
+        return jsonify({
+            "status": "error",
+            "log": "Autentikasi SSH gagal."
+        })
+
+
     except Exception as e:
-        status_deploy = 'fail'
-        return jsonify({'status': 'error', 'log': f'Terjadi kesalahan koneksi SSH: {str(e)}'})
+        status_deploy = "fail"
+        return jsonify({
+            "status": "error",
+            "log": f"Terjadi kesalahan: {str(e)}"
+        })
+
+
+
     finally:
-        ssh.close()
-        log_aktivitas = DeploymentLog(
+
+        try:
+            if script_path and os.path.exists(script_path):
+                os.remove(script_path)
+        except Exception:
+            pass
+
+        if ssh:
+            ssh.close()
+
+        log = DeploymentLog(
             user_id=current_user.id,
             status=status_deploy,
             github_link=github_link,
             app=target_dir,
             template_id=template_id
         )
-        db.session.add(log_aktivitas)
+
+        db.session.add(log)
         db.session.commit()
 
 # --- RUTE MANAJEMEN TEMPLATE ---
@@ -222,6 +641,8 @@ def manage_templates():
     if request.method == 'POST':
         nama_teknologi = request.form.get('nama_teknologi')
         perintah_default = request.form.get('perintah_default')
+        production_command = request.form.get('production_command')
+        startup_command = request.form.get('startup_command')
 
         # Cek apakah ini dicentang sebagai template global
         # (Hanya berlaku jika yang menekan tombol adalah admin)
@@ -232,6 +653,8 @@ def manage_templates():
         if nama_teknologi and perintah_default:
             new_template = Template(
                 nama_teknologi=nama_teknologi,
+                production_command=production_command,
+                startup_command=startup_command,
                 perintah_default=perintah_default,
                 is_global=is_global,
                 # Jika global, user_id dikosongkan. Jika pribadi, isi dengan ID pembuatnya.
@@ -266,6 +689,8 @@ def edit_template(id):
     if current_user.role == 'admin' or template.user_id == current_user.id:
         template.nama_teknologi = request.form.get('nama_teknologi')
         template.perintah_default = request.form.get('perintah_default')
+        template.production_command = request.form.get('production_command')
+        template.startup_command = request.form.get('startup_command')
 
         # Cek checkbox global (Hanya Admin)
         if current_user.role == 'admin':
@@ -412,16 +837,81 @@ def analisa_aplikasi():
     # Format data untuk list HTML Top 5 (dikirim dalam bentuk list dari dict)
     top_users_list = [{"username": row[0], "total": row[1]} for row in top_5_users]
 
+    # === DATA BARU: LOG DEPLOYMENT GLOBAL UNTUK TABEL & MODAL ===
+    logs_mentah = DeploymentLog.query.order_by(DeploymentLog.tanggal.desc()).all()
+
+    logs_list = []
+    for log in logs_mentah:
+        logs_list.append({
+            "id": log.id,
+            "username": log.user.username if log.user else "Unknown",
+            "app": log.app,
+            "github": log.github_link or "-",
+            "status": log.status.upper(),
+            "teknologi": log.template.nama_teknologi if log.template else "Custom Template",
+            "tanggal": log.tanggal.strftime('%d %b %Y - %H:%M')
+        })
+
     return render_template('analisa_aplikasi.html',
                            feedbacks=semua_feedback,
                            chart_status_labels=json.dumps(chart_status_labels),
                            chart_status_data=json.dumps(chart_status_data),
                            chart_user_labels=json.dumps(chart_user_labels),
                            chart_user_data=json.dumps(chart_user_data),
-                           top_users=top_users_list)  # Kirim variabel baru ini
+                           top_users=top_users_list,
+                           deployment_logs_json=json.dumps(logs_list))  # Variabel JSON baru
 
-# --- JALANKAN APLIKASI & AUTO SETUP DATABASE ---
-if __name__ == '__main__':
+
+# --- RUTE UPDATE DATA PENGGUNA (KHUSUS ADMIN) ---
+@app.route('/update-user/<int:user_id>', methods=['POST'])
+@login_required
+def update_user(user_id):
+    # Proteksi ganda: Pastikan hanya admin yang bisa mengeksekusi
+    if current_user.role != 'admin':
+        flash('Akses Ditolak! Anda tidak memiliki izin untuk mengubah data.', 'error')
+        return redirect(url_for('dashboard'))
+
+    # Ambil data user dari database berdasarkan ID
+    user = User.query.get_or_404(user_id)
+
+    # Mencegah admin mengedit akunnya sendiri melalui rute ini (demi keamanan sesi)
+    if user.id == current_user.id:
+        flash('Untuk keamanan, ubah profil Anda melalui menu pengaturan akun.', 'error')
+        return redirect(url_for('manage_users'))  # Sesuaikan dengan nama fungsi rute manajemen Anda
+
+    # Ambil data dari form input modal
+    username_baru = request.form.get('username').strip()
+    role_baru = request.form.get('role')
+    password_baru = request.form.get('password')
+
+    # Validasi: Cek apakah username baru kembar dengan user lain di database
+    username_exist = User.query.filter(User.username == username_baru, User.id != user_id).first()
+    if username_exist:
+        flash(f'Gagal! Username "{username_baru}" sudah digunakan oleh orang lain.', 'error')
+        return redirect(request.referrer or url_for('dashboard'))
+
+    try:
+        # 1. Update data dasar
+        user.username = username_baru
+        user.role = role_baru
+
+        # 2. Update password HANYA JIKA kolom password diisi oleh admin
+        if password_baru and password_baru.strip() != '':
+            user.password_hash = generate_password_hash(password_baru)
+            flash(f'Data akun {user.username} dan password berhasil diperbarui!', 'success')
+        else:
+            flash(f'Data akun {user.username} berhasil diperbarui (Tanpa ganti password).', 'success')
+
+        # Simpan perubahan ke database SQLite
+        db.session.commit()
+
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Terjadi kesalahan sistem saat memperbarui data: {str(e)}', 'error')
+
+    return redirect(request.referrer or url_for('dashboard'))
+
+def init_database():
     # 1. Buka konteks aplikasi agar bisa berinteraksi dengan database
     with app.app_context():
         # 2. Buat file SQLite dan tabel-tabelnya jika belum ada
@@ -451,12 +941,24 @@ if __name__ == '__main__':
                 db.session.add(baru)
 
             # 5. Buat Template Global
-            template = Template(
-                nama_teknologi='Python Flask (Gunicorn)',
-                perintah_default='mkdir -p /deployin && cd /deployin && mkdir -p flask && cd flask && rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && {env} sudo apt update && sudo apt upgrade -y && sudo apt install python3-pip python3-venv nginx -y && python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt && pip install gunicorn && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && gunicorn --bind {port_bind} app:app --daemon && {nginx_configuration}',
-                is_global=True
-            )
-            db.session.add(template)
+            templates = [
+                Template(
+                    nama_teknologi='Python Flask (Gunicorn)',
+                    perintah_default='pkill -f "gunicorn.*:{port}" || true && mkdir -p /deployin && cd /deployin && mkdir -p flask && cd flask && rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && {env} sudo apt install python3-pip python3-venv nginx -y && python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt && pip install gunicorn && rm -rf gunicorn.conf.py && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && sudo ufw allow 22',
+                    is_global=True,
+                    startup_command='cd /deployin/flask/{target_dir} && source venv/bin/activate && gunicorn --bind {host}:{port} app:app',
+                    production_command='cd /deployin/flask/{target_dir} && source venv/bin/activate && gunicorn --bind {host}:{port} app:app --daemon'
+                ),
+                Template(
+                    nama_teknologi='Laravel',
+                    perintah_default='pkill -f "php artisan serve.*:{port}" || true && mkdir -p /deployin && cd /deployin && mkdir -p laravel && cd laravel && sudo rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && sudo apt-get update && sudo apt-get install -y php-cli php-fpm php-mbstring php-xml php-bcmath php-curl php-tokenizer php-zip php-sqlite3 php-mysql unzip nginx curl && curl -sS https://getcomposer.org/installer | php && sudo mv composer.phar /usr/local/bin/composer && {env} composer install --no-dev --optimize-autoloader -n && php artisan key:generate && php artisan migrate --force -n && php artisan storage:link || true && chmod -R 775 storage bootstrap/cache && sudo chown -R www-data:www-data . && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && sudo ufw allow 22',
+                    is_global=True,
+                    startup_command='cd /deployin/laravel/{target_dir} && php artisan serve --host={host} --port={port}',
+                    production_command='cd /deployin/laravel/{target_dir} && nohup php artisan serve --host={host} --port={port} > /dev/null 2>&1 &'
+                )
+            ]
+
+            db.session.add_all(templates)
 
             # 6. Simpan semua data sekaligus ke database
             db.session.commit()
@@ -464,5 +966,11 @@ if __name__ == '__main__':
         else:
             print("Database sudah berisi data. Melewati proses seeding.")
 
+init_database()
+
+
+# --- JALANKAN APLIKASI & AUTO SETUP DATABASE ---
+if __name__ == '__main__':
+
     # 4. Jalankan server Flask
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=8001)
