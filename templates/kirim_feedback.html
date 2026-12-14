@@ -1,54 +1,139 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kirim Feedback - Deployin</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-50 min-h-screen flex flex-col justify-between text-gray-800">
+{% extends "base.html" %}
 
-    <main class="container mx-auto px-6 py-12 max-w-xl">
-        <div class="bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
-            <div class="flex items-center space-x-3 mb-6">
-                <span class="text-3xl">💡</span>
-                <div>
-                    <h1 class="text-2xl font-bold text-gray-800">Lapor Bug & Saran</h1>
-                    <p class="text-xs text-gray-500">Masukan Anda membantu kami mengembangkan Deployin</p>
+{% block title %}Kirim Feedback - DeployIn{% endblock %}
+{% block page_title %}Lapor Bug &amp; Saran{% endblock %}
+
+{% block content %}
+
+<!-- Flash Messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="max-w-xl mx-auto mb-6 p-4 rounded-xl border
+                        {% if category == 'error' %}
+                            bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800
+                            text-red-700 dark:text-red-300
+                        {% else %}
+                            bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800
+                            text-green-700 dark:text-green-300
+                        {% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<div class="mx-auto">
+    <div class="bg-white dark:bg-gray-900 p-8 rounded-2xl
+                shadow-soft dark:shadow-2xl
+                border border-gray-100 dark:border-gray-800
+                transition-colors">
+
+        <!-- Header -->
+        <div class="flex items-center space-x-3 mb-6">
+            <div class="bg-blue-100 dark:bg-blue-900/40 p-3 rounded-xl
+                        text-blue-600 dark:text-blue-400 flex-shrink-0">
+                <i data-lucide="lightbulb" class="w-6 h-6"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100">
+                    Lapor Bug &amp; Saran
+                </h1>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                    Masukan Anda membantu kami mengembangkan DeployIn
+                </p>
+            </div>
+        </div>
+
+        <form action="/kirim-feedback" method="POST" class="space-y-5">
+
+            <!-- Jenis Laporan -->
+            <div>
+                <label class="block text-sm font-semibold mb-2
+                              text-gray-700 dark:text-gray-300">
+                    Jenis Laporan
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                    <!-- Radio: Bug -->
+                    <label class="border-2 rounded-xl p-4 flex items-center space-x-3
+                                  cursor-pointer transition
+                                  border-gray-200 dark:border-gray-700
+                                  hover:border-blue-500 dark:hover:border-blue-400
+                                  has-[:checked]:border-blue-600
+                                  has-[:checked]:bg-blue-50
+                                  dark:has-[:checked]:border-blue-400
+                                  dark:has-[:checked]:bg-blue-900/30">
+                        <input type="radio" name="jenis" value="bug"
+                               class="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                               checked>
+                        <span class="flex items-center space-x-2 text-sm font-medium
+                                     text-gray-700 dark:text-gray-300">
+                            <i data-lucide="bug" class="w-4 h-4 text-red-500 dark:text-red-400"></i>
+                            <span>Lapor Bug / Error</span>
+                        </span>
+                    </label>
+
+                    <!-- Radio: Saran -->
+                    <label class="border-2 rounded-xl p-4 flex items-center space-x-3
+                                  cursor-pointer transition
+                                  border-gray-200 dark:border-gray-700
+                                  hover:border-blue-500 dark:hover:border-blue-400
+                                  has-[:checked]:border-blue-600
+                                  has-[:checked]:bg-blue-50
+                                  dark:has-[:checked]:border-blue-400
+                                  dark:has-[:checked]:bg-blue-900/30">
+                        <input type="radio" name="jenis" value="saran"
+                               class="w-4 h-4 text-blue-600 focus:ring-blue-500">
+                        <span class="flex items-center space-x-2 text-sm font-medium
+                                     text-gray-700 dark:text-gray-300">
+                            <i data-lucide="rocket" class="w-4 h-4 text-green-500 dark:text-green-400"></i>
+                            <span>Saran Fitur</span>
+                        </span>
+                    </label>
                 </div>
             </div>
 
-            <form action="/kirim-feedback" method="POST" class="space-y-5">
-                <div>
-                    <label class="block text-sm font-semibold mb-2 text-gray-700">Jenis Laporan</label>
-                    <div class="grid grid-cols-2 gap-4">
-                        <label class="border-2 border-gray-200 rounded-xl p-4 flex items-center space-x-3 cursor-pointer hover:border-blue-500 transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
-                            <input type="radio" name="jenis" value="bug" class="w-4 h-4 text-blue-600" checked>
-                            <span class="font-medium text-sm text-gray-700">🪲 Lapor Bug / Error</span>
-                        </label>
-                        <label class="border-2 border-gray-200 rounded-xl p-4 flex items-center space-x-3 cursor-pointer hover:border-blue-500 transition has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
-                            <input type="radio" name="jenis" value="saran" class="w-4 h-4 text-blue-600">
-                            <span class="font-medium text-sm text-gray-700">🚀 Saran Fitur</span>
-                        </label>
-                    </div>
-                </div>
+            <!-- Pesan -->
+            <div>
+                <label class="block text-sm font-semibold mb-2
+                              text-gray-700 dark:text-gray-300">
+                    Isi Pesan Detail
+                </label>
+                <textarea name="pesan" rows="5"
+                          placeholder="Jelaskan secara rinci bug yang ditemukan atau fitur yang ingin Anda ajukan..."
+                          class="w-full border border-gray-300 dark:border-gray-700
+                                 bg-gray-50 dark:bg-gray-800
+                                 text-gray-800 dark:text-gray-100
+                                 placeholder-gray-400 dark:placeholder-gray-500
+                                 px-4 py-3 rounded-xl text-sm
+                                 focus:outline-none focus:ring-2 focus:ring-blue-500
+                                 transition"
+                          required></textarea>
+            </div>
 
-                <div>
-                    <label class="block text-sm font-semibold mb-2 text-gray-700">Isi Pesan Detail</label>
-                    <textarea name="pesan" rows="5" placeholder="Jelaskan secara rinci bug yang ditemukan atau fitur yang ingin Anda ajukan..." class="w-full border border-gray-300 px-4 py-3 rounded-xl focus:ring-2 focus:ring-blue-500 bg-gray-50 text-sm" required></textarea>
-                </div>
-
-                <div class="flex space-x-3 pt-2">
-                    <a href="/dashboard" class="w-1/3 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 rounded-xl text-center transition text-sm">
-                        Batal
-                    </a>
-                    <button type="submit" class="w-2/3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition text-sm">
-                        Kirim Masukan
-                    </button>
-                </div>
-            </form>
-        </div>
-    </main>
-
-</body>
-</html>
+            <!-- Tombol -->
+            <div class="flex space-x-3 pt-2">
+                <a href="/deployment"
+                   class="w-1/3 bg-gray-200 dark:bg-gray-800
+                          hover:bg-gray-300 dark:hover:bg-gray-700
+                          text-gray-700 dark:text-gray-200
+                          font-bold py-3 rounded-xl text-center
+                          transition text-sm">
+                    Kembali
+                </a>
+                <button type="submit"
+                        class="w-2/3 bg-blue-600 hover:bg-blue-700
+                               dark:bg-blue-600 dark:hover:bg-blue-500
+                               text-white font-bold py-3 rounded-xl
+                               shadow-md dark:shadow-lg
+                               transition text-sm
+                               flex items-center justify-center space-x-2">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Kirim Masukan</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

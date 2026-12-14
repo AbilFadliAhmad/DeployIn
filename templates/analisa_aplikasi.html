@@ -1,256 +1,575 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analisa & Feedback - Deployin Admin</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-</head>
-<body class="bg-gray-50 min-h-screen text-gray-800 font-sans pb-12">
+{% extends "base.html" %}
 
-    <nav class="bg-blue-600 text-white shadow-md relative z-50">
-        <div class="container mx-auto px-6 py-3 flex justify-between items-center">
-            <a href="/dashboard" class="flex items-center space-x-2 text-2xl font-bold tracking-wider hover:opacity-90 transition">
-                <span>🚀</span><span>Deployin Admin</span>
-            </a>
-            <a href="/dashboard" class="bg-blue-800 hover:bg-blue-900 px-4 py-2 rounded font-medium transition text-sm">
-                &larr; Kembali
-            </a>
+{% block title %}Analisa &amp; Feedback - DeployIn{% endblock %}
+{% block page_title %}Analisa &amp; Feedback{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+
+{% block content %}
+
+<!-- Header -->
+<div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-800 dark:text-gray-100
+               flex items-center space-x-2">
+        <i data-lucide="bar-chart-3" class="w-7 h-7 text-indigo-600 dark:text-indigo-400"></i>
+        <span>Dashboard Analitik</span>
+    </h1>
+    <p class="text-gray-500 dark:text-gray-400 mt-1">
+        Pantau aktivitas deployment dan baca masukan dari tim.
+    </p>
+</div>
+
+<!-- ============================================================
+     CHARTS
+     ============================================================ -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+
+    <!-- Rasio Keberhasilan -->
+    <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl
+                shadow-soft dark:shadow-2xl
+                border border-gray-100 dark:border-gray-800
+                flex flex-col items-center transition-colors">
+        <h2 class="text-lg font-bold text-gray-700 dark:text-gray-200
+                   mb-4 w-full text-left">
+            Rasio Keberhasilan Deployment
+        </h2>
+        <div class="w-full max-w-xs h-64">
+            <canvas id="statusChart"></canvas>
         </div>
-    </nav>
+    </div>
 
-    <main class="container mx-auto px-6 py-10" x-data="dashboardStore">
-
-        <div class="mb-8">
-            <h1 class="text-3xl font-extrabold text-gray-800">📊 Dashboard Analitik</h1>
-            <p class="text-gray-500 mt-1">Pantau aktivitas deployment dan baca masukan dari tim.</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center">
-                <h2 class="text-lg font-bold text-gray-700 mb-4 w-full text-left">Rasio Keberhasilan Deployment</h2>
-                <div class="w-full max-w-xs">
-                    <canvas id="statusChart"></canvas>
-                </div>
+    <!-- Pengguna Teraktif -->
+    <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl
+                shadow-soft dark:shadow-2xl
+                border border-gray-100 dark:border-gray-800
+                transition-colors">
+        <h2 class="text-lg font-bold text-gray-700 dark:text-gray-200 mb-4">
+            Analisa Pengguna Teraktif
+        </h2>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 h-64">
+                <canvas id="userChart"></canvas>
             </div>
-
-            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 md:col-span-1">
-                <h2 class="text-lg font-bold text-gray-700 mb-4">Analisa Pengguna Teraktif</h2>
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    <div class="lg:col-span-2 h-64">
-                        <canvas id="userChart"></canvas>
-                    </div>
-                    <div class="lg:col-span-1 flex flex-col justify-center">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">🔥 Top 5 Users</h3>
-                        <div class="flex flex-col space-y-2">
-                            {% if top_users %}
-                                {% for tu in top_users %}
-                                <div class="flex items-center justify-between bg-gray-50 border border-gray-100 p-2.5 rounded-xl transition hover:bg-blue-50/50">
-                                    <div class="flex items-center space-x-2.5 min-w-0">
-                                        <span class="w-5 h-5 flex items-center justify-center rounded-full text-xs font-extrabold
-                                            {% if loop.index == 1 %} bg-amber-100 text-amber-700
-                                            {% elif loop.index == 2 %} bg-slate-200 text-slate-700
-                                            {% elif loop.index == 3 %} bg-orange-100 text-orange-700
-                                            {% else %} bg-gray-200 text-gray-600 {% endif %}">
-                                            {{ loop.index }}
-                                        </span>
-                                        <span class="text-sm font-semibold text-gray-700 truncate">{{ tu.username }}</span>
-                                    </div>
-                                    <span class="text-xs font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-lg shrink-0">
-                                        {{ tu.total }}x
-                                    </span>
-                                </div>
-                                {% endfor %}
-                            {% else %}
-                                <p class="text-xs text-gray-400 italic">Belum ada aktivitas.</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-12">
-            <div class="p-6 border-b border-gray-100 bg-gray-50/70 md:flex md:items-center md:justify-between space-y-4 md:space-y-0">
-                <div>
-                    <h2 class="text-xl font-bold text-gray-800 flex items-center space-x-2">
-                        <span>⚙️</span> <span>Log Aktivitas Server Global</span>
-                    </h2>
-                    <p class="text-xs text-gray-400 mt-0.5">Klik pada baris tabel mana saja untuk melihat detail sistem.</p>
-                </div>
-
-                <div class="flex flex-col sm:flex-row gap-3">
-                    <input type="text" x-model="searchQuery" @input="currentPage = 1" placeholder="Cari user atau aplikasi..."
-                           class="border border-gray-300 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none w-full sm:w-64 bg-white shadow-sm">
-
-                    <select x-model="statusFilter" @change="currentPage = 1"
-                            class="border border-gray-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white shadow-sm font-medium">
-                        <option value="ALL">🔍 Semua Status</option>
-                        <option value="SUCCESS">🟢 SUCCESS</option>
-                        <option value="WARNING">🟡 WARNING</option>
-                        <option value="FAIL">🔴 FAIL</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-gray-100/70 border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                            <th class="px-6 py-3.5">Pelaku (User)</th>
-                            <th class="px-6 py-3.5">Nama Aplikasi</th>
-                            <th class="px-6 py-3.5">Repository Link</th>
-                            <th class="px-6 py-3.5">Waktu</th>
-                            <th class="px-6 py-3.5 text-center">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 text-sm">
-                        <template x-for="log in pagedLogs" :key="log.id">
-                            <tr @click="openDetail(log)" class="hover:bg-blue-50/40 cursor-pointer transition-colors group">
-                                <td class="px-6 py-4 font-semibold text-gray-700 group-hover:text-blue-600" x-text="log.username"></td>
-                                <td class="px-6 py-4 font-mono text-xs text-purple-700" x-text="log.app"></td>
-                                <td class="px-6 py-4 text-xs text-gray-400 max-w-xs truncate" x-text="log.github"></td>
-                                <td class="px-6 py-4 text-xs text-gray-500" x-text="log.tanggal"></td>
-                                <td class="px-6 py-4 text-center">
-                                    <span :class="{
-                                        'bg-green-100 text-green-700': log.status === 'SUCCESS',
-                                        'bg-amber-100 text-amber-700': log.status === 'WARNING',
-                                        'bg-red-100 text-red-700': log.status === 'FAIL' || log.status === 'FAILED'
-                                    }" class="text-[11px] font-extrabold px-2.5 py-1 rounded-full inline-block" x-text="log.status"></span>
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="filteredLogs.length === 0">
-                            <tr>
-                                <td colspan="5" class="px-6 py-12 text-center text-gray-400 italic bg-gray-50/30">
-                                    Tidak ada data log deployment yang cocok dengan filter pencarian.
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
-                <span class="text-xs text-gray-500 font-medium">
-                    Menampilkan <span x-text="pagedLogs.length"></span> dari <span x-text="filteredLogs.length"></span> log data.
-                </span>
-
-                <div class="inline-flex space-x-2" x-show="totalPages > 1">
-                    <button @click="currentPage--" :disabled="currentPage === 1"
-                            class="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold bg-white text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition">
-                        &larr; Prev
-                    </button>
-                    <div class="flex items-center px-2 text-xs font-bold text-gray-600">
-                        Halaman <span class="mx-1 text-blue-600" x-text="currentPage"></span> dari <span class="ml-1" x-text="totalPages"></span>
-                    </div>
-                    <button @click="currentPage++" :disabled="currentPage === totalPages"
-                            class="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold bg-white text-gray-600 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition">
-                        Next &rarr;
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <div>
-            <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center space-x-2">
-                <span>📥</span> <span>Kotak Masukan (Bug & Saran)</span>
-            </h2>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {% if feedbacks %}
-                    {% for f in feedbacks %}
-                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 relative overflow-hidden group hover:shadow-md transition">
-                        <div class="absolute top-0 left-0 w-1 h-full {% if f.jenis == 'bug' %}bg-red-500{% else %}bg-green-500{% endif %}"></div>
-                        <div class="flex justify-between items-start mb-3">
-                            <div>
-                                <span class="font-bold text-gray-800 block text-lg">{{ f.user.username }}</span>
-                                <span class="text-xs text-gray-400">{{ f.tanggal.strftime('%d %b %Y - %H:%M') }}</span>
+            <div class="lg:col-span-1 flex flex-col justify-center">
+                <h3 class="text-xs font-bold uppercase tracking-wider
+                           text-gray-400 dark:text-gray-500 mb-3">
+                    🔥 Top 5 Users
+                </h3>
+                <div class="flex flex-col space-y-2">
+                    {% if top_users %}
+                        {% for tu in top_users %}
+                        <div class="flex items-center justify-between
+                                    bg-gray-50 dark:bg-gray-800/60
+                                    border border-gray-100 dark:border-gray-700
+                                    p-2.5 rounded-xl transition
+                                    hover:bg-blue-50/50 dark:hover:bg-blue-900/20">
+                            <div class="flex items-center space-x-2.5 min-w-0">
+                                <span class="w-5 h-5 flex items-center justify-center rounded-full
+                                             text-xs font-extrabold flex-shrink-0
+                                    {% if loop.index == 1 %} bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300
+                                    {% elif loop.index == 2 %} bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300
+                                    {% elif loop.index == 3 %} bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300
+                                    {% else %} bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 {% endif %}">
+                                    {{ loop.index }}
+                                </span>
+                                <span class="text-sm font-semibold text-gray-700 dark:text-gray-200 truncate">
+                                    {{ tu.username }}
+                                </span>
                             </div>
-                            {% if f.jenis == 'bug' %}
-                                <span class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-full">🪲 Bug</span>
-                            {% else %}
-                                <span class="bg-green-100 text-green-700 text-xs font-bold px-2.5 py-1 rounded-full">🚀 Saran</span>
-                            {% endif %}
+                            <span class="text-xs font-bold
+                                         bg-blue-100 dark:bg-blue-900/40
+                                         text-blue-700 dark:text-blue-300
+                                         px-2 py-0.5 rounded-lg shrink-0">
+                                {{ tu.total }}x
+                            </span>
                         </div>
-                        <p class="text-gray-600 text-sm mt-2 whitespace-pre-wrap leading-relaxed">{{ f.pesan }}</p>
-                    </div>
-                    {% endfor %}
-                {% else %}
-                    <div class="col-span-full bg-gray-50 border border-dashed border-gray-300 rounded-xl p-8 text-center">
-                        <p class="text-gray-500 italic">Belum ada laporan atau saran yang masuk.</p>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-
-        <div x-show="showModal" x-transition.opacity class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" style="display: none;">
-            <div @click.away="showModal = false" x-transition.scale class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100">
-                <div :class="{
-                    'bg-green-600': selectedLog.status === 'SUCCESS',
-                    'bg-amber-500': selectedLog.status === 'WARNING',
-                    'bg-red-600': selectedLog.status === 'FAIL' || selectedLog.status === 'FAILED'
-                }" class="text-white px-6 py-4 flex justify-between items-center transition-colors">
-                    <h3 class="font-bold flex items-center space-x-2">
-                        <span>🚀</span> <span x-text="'Detail Log: #' + selectedLog.id"></span>
-                    </h3>
-                    <button type="button" @click="showModal = false" class="text-white font-bold text-xl hover:opacity-70">&times;</button>
-                </div>
-
-                <div class="p-6 space-y-4">
-                    <div class="grid grid-cols-2 gap-4 border-b border-gray-100 pb-4">
-                        <div>
-                            <p class="text-xs text-gray-400 font-medium">SYSTEM OPERATOR</p>
-                            <p class="text-sm font-bold text-gray-700" x-text="selectedLog.username"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-medium">WAKTU EKSEKUSI</p>
-                            <p class="text-sm font-bold text-gray-700" x-text="selectedLog.tanggal"></p>
-                        </div>
-                    </div>
-
-                    <div class="space-y-3">
-                        <div>
-                            <p class="text-xs text-gray-400 font-medium">NAMA REPO APLIKASI</p>
-                            <p class="text-xs font-mono bg-gray-50 border border-gray-200 p-2 rounded-lg text-purple-700 font-bold" x-text="selectedLog.app"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-medium">TEKNOLOGI TEMPLATE</p>
-                            <p class="text-xs font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded inline-block" x-text="selectedLog.teknologi"></p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-medium">GITHUB SOURCE LINK</p>
-                            <a :href="selectedLog.github" target="_blank" class="text-xs text-blue-600 hover:underline break-all block font-mono" x-text="selectedLog.github"></a>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-medium">STATUS AKHIR</p>
-                            <span :class="{
-                                'bg-green-100 text-green-700 border border-green-200': selectedLog.status === 'SUCCESS',
-                                'bg-amber-100 text-amber-700 border border-amber-200': selectedLog.status === 'WARNING',
-                                'bg-red-100 text-red-700 border border-red-200': selectedLog.status === 'FAIL' || selectedLog.status === 'FAILED'
-                            }" class="text-xs font-extrabold px-3 py-1 rounded-full inline-block mt-1" x-text="selectedLog.status"></span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="px-6 py-3.5 bg-gray-50 flex justify-end border-t border-gray-100">
-                    <button type="button" @click="showModal = false" class="px-4 py-1.5 text-xs font-bold bg-gray-800 hover:bg-gray-900 text-white rounded-lg transition shadow-sm">Tutup Detail</button>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-xs text-gray-400 dark:text-gray-500 italic">
+                            Belum ada aktivitas.
+                        </p>
+                    {% endif %}
                 </div>
             </div>
         </div>
+    </div>
+</div>
 
-    </main>
 
-    <script>
-        const statusLabels = JSON.parse('{{ chart_status_labels | safe }}');
-        const statusData = JSON.parse('{{ chart_status_data | safe }}');
-        const userLabels = JSON.parse('{{ chart_user_labels | safe }}');
-        const userData = JSON.parse('{{ chart_user_data | safe }}');
+<!-- ============================================================
+     LOG AKTIVITAS
+     ============================================================ -->
+<div class="bg-white dark:bg-gray-900 rounded-2xl
+            border border-gray-200 dark:border-gray-800
+            shadow-soft dark:shadow-2xl overflow-hidden mb-12
+            transition-colors">
 
-        const ctxStatus = document.getElementById('statusChart').getContext('2d');
-        new Chart(ctxStatus, {
+    <div class="p-6 border-b border-gray-100 dark:border-gray-800
+                bg-gray-50/70 dark:bg-gray-800/40
+                md:flex md:items-center md:justify-between space-y-4 md:space-y-0">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100
+                       flex items-center space-x-2">
+                <i data-lucide="server" class="w-5 h-5"></i>
+                <span>Log Aktivitas Server Global</span>
+            </h2>
+            <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                Klik pada baris tabel mana saja untuk melihat detail sistem.
+            </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="searchInput" placeholder="Cari user atau aplikasi..."
+                   class="border border-gray-300 dark:border-gray-700
+                          bg-white dark:bg-gray-800
+                          text-gray-800 dark:text-gray-100
+                          placeholder-gray-400 dark:placeholder-gray-500
+                          rounded-xl px-4 py-2 text-sm
+                          focus:outline-none focus:ring-2 focus:ring-blue-500
+                          w-full sm:w-64 shadow-sm transition">
+
+            <select id="statusFilter"
+                    class="border border-gray-300 dark:border-gray-700
+                           bg-white dark:bg-gray-800
+                           text-gray-800 dark:text-gray-100
+                           rounded-xl px-3 py-2 text-sm font-medium
+                           focus:outline-none focus:ring-2 focus:ring-blue-500
+                           shadow-sm transition">
+                <option value="ALL">🔍 Semua Status</option>
+                <option value="SUCCESS">🟢 SUCCESS</option>
+                <option value="WARNING">🟡 WARNING</option>
+                <option value="FAIL">🔴 FAIL</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-100/70 dark:bg-gray-800/60
+                           border-b border-gray-200 dark:border-gray-800
+                           text-xs font-bold uppercase tracking-wider
+                           text-gray-500 dark:text-gray-400">
+                    <th class="px-6 py-3.5">Pelaku (User)</th>
+                    <th class="px-6 py-3.5">Nama Aplikasi</th>
+                    <th class="px-6 py-3.5">Repository Link</th>
+                    <th class="px-6 py-3.5">Waktu</th>
+                    <th class="px-6 py-3.5 text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody id="logTableBody"
+                   class="divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                <!-- diisi JS -->
+            </tbody>
+        </table>
+    </div>
+
+    <div class="px-6 py-4 bg-gray-50 dark:bg-gray-800/40
+                border-t border-gray-100 dark:border-gray-800
+                flex items-center justify-between">
+        <span class="text-xs text-gray-500 dark:text-gray-400 font-medium">
+            Menampilkan <span id="shownCount">0</span> dari
+            <span id="totalCount">0</span> log data.
+        </span>
+
+        <div class="inline-flex space-x-2 items-center" id="paginationControls">
+            <button id="btnPrev"
+                    class="px-3 py-1.5 rounded-lg
+                           border border-gray-300 dark:border-gray-700
+                           text-xs font-semibold
+                           bg-white dark:bg-gray-800
+                           text-gray-600 dark:text-gray-300
+                           disabled:opacity-40 disabled:cursor-not-allowed
+                           hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                &larr; Prev
+            </button>
+            <div class="flex items-center px-2 text-xs font-bold
+                        text-gray-600 dark:text-gray-300">
+                Halaman <span id="currentPageNum"
+                              class="mx-1 text-blue-600 dark:text-blue-400">1</span>
+                dari <span id="totalPagesNum" class="ml-1">1</span>
+            </div>
+            <button id="btnNext"
+                    class="px-3 py-1.5 rounded-lg
+                           border border-gray-300 dark:border-gray-700
+                           text-xs font-semibold
+                           bg-white dark:bg-gray-800
+                           text-gray-600 dark:text-gray-300
+                           disabled:opacity-40 disabled:cursor-not-allowed
+                           hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                Next &rarr;
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     FEEDBACK
+     ============================================================ -->
+<div>
+    <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-100
+               mb-6 flex items-center space-x-2">
+        <i data-lucide="inbox" class="w-6 h-6 text-indigo-600 dark:text-indigo-400"></i>
+        <span>Kotak Masukan (Bug &amp; Saran)</span>
+    </h2>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% if feedbacks %}
+            {% for f in feedbacks %}
+            <div class="bg-white dark:bg-gray-900 p-6 rounded-xl
+                        shadow-sm dark:shadow-2xl
+                        border border-gray-200 dark:border-gray-800
+                        relative overflow-hidden group
+                        hover:shadow-md dark:hover:shadow-lg transition">
+                <div class="absolute top-0 left-0 w-1 h-full
+                            {% if f.jenis == 'bug' %}bg-red-500{% else %}bg-green-500{% endif %}"></div>
+                <div class="flex justify-between items-start mb-3">
+                    <div class="min-w-0">
+                        <span class="font-bold text-gray-800 dark:text-gray-100 block text-lg truncate">
+                            {{ f.user.username }}
+                        </span>
+                        <span class="text-xs text-gray-400 dark:text-gray-500">
+                            {{ f.tanggal.strftime('%d %b %Y - %H:%M') }}
+                        </span>
+                    </div>
+                    {% if f.jenis == 'bug' %}
+                        <span class="bg-red-100 dark:bg-red-900/40
+                                     text-red-700 dark:text-red-300
+                                     text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0">
+                            🪲 Bug
+                        </span>
+                    {% else %}
+                        <span class="bg-green-100 dark:bg-green-900/40
+                                     text-green-700 dark:text-green-300
+                                     text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0">
+                            🚀 Saran
+                        </span>
+                    {% endif %}
+                </div>
+                <p class="text-gray-600 dark:text-gray-300 text-sm mt-2
+                          whitespace-pre-wrap leading-relaxed">{{ f.pesan }}</p>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-span-full
+                        bg-gray-50 dark:bg-gray-900/40
+                        border border-dashed border-gray-300 dark:border-gray-700
+                        rounded-xl p-8 text-center">
+                <p class="text-gray-500 dark:text-gray-400 italic">
+                    Belum ada laporan atau saran yang masuk.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+
+{% block modals %}
+
+<!-- ============================================================
+     MODAL: Detail Log
+     ============================================================ -->
+<div id="logDetailModal"
+     class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 backdrop-blur-sm z-50
+            hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl
+                max-w-lg w-full overflow-hidden
+                border border-gray-100 dark:border-gray-800
+                transition-colors">
+
+        <div id="logDetailHeader"
+             class="text-white px-6 py-4 flex justify-between items-center
+                    transition-colors bg-green-600">
+            <h3 class="font-bold flex items-center space-x-2">
+                <i data-lucide="rocket" class="w-5 h-5"></i>
+                <span id="logDetailTitle">Detail Log</span>
+            </h3>
+            <button type="button" onclick="closeLogDetail()"
+                    class="text-white font-bold text-2xl leading-none hover:opacity-70">
+                &times;
+            </button>
+        </div>
+
+        <div class="p-6 space-y-4">
+            <div class="grid grid-cols-2 gap-4 border-b border-gray-100 dark:border-gray-800 pb-4">
+                <div>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 font-medium">SYSTEM OPERATOR</p>
+                    <p id="detailOperator" class="text-sm font-bold text-gray-700 dark:text-gray-200"></p>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 font-medium">WAKTU EKSEKUSI</p>
+                    <p id="detailTime" class="text-sm font-bold text-gray-700 dark:text-gray-200"></p>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 font-medium">NAMA REPO APLIKASI</p>
+                    <p id="detailApp"
+                       class="text-xs font-mono bg-gray-50 dark:bg-gray-800
+                              border border-gray-200 dark:border-gray-700
+                              p-2 rounded-lg text-purple-700 dark:text-purple-400 font-bold"></p>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 font-medium">TEKNOLOGI TEMPLATE</p>
+                    <p id="detailTech"
+                       class="text-xs font-semibold text-gray-600 dark:text-gray-300
+                              bg-gray-100 dark:bg-gray-800
+                              px-2.5 py-1 rounded inline-block"></p>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 font-medium">GITHUB SOURCE LINK</p>
+                    <a id="detailGithub" href="#" target="_blank"
+                       class="text-xs text-blue-600 dark:text-blue-400 hover:underline
+                              break-all block font-mono"></a>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 font-medium">STATUS AKHIR</p>
+                    <span id="detailStatus"
+                          class="text-xs font-extrabold px-3 py-1 rounded-full
+                                 inline-block mt-1"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-6 py-3.5 bg-gray-50 dark:bg-gray-800/50
+                    flex justify-end border-t border-gray-100 dark:border-gray-800">
+            <button type="button" onclick="closeLogDetail()"
+                    class="px-4 py-1.5 text-xs font-bold
+                           bg-gray-800 dark:bg-gray-700
+                           hover:bg-gray-900 dark:hover:bg-gray-600
+                           text-white rounded-lg transition shadow-sm">
+                Tutup Detail
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+    // ============================================================
+    // DATA
+    // ============================================================
+    const allLogs = JSON.parse({{ deployment_logs_json | tojson }});
+
+    // State
+    let searchQuery  = '';
+    let statusFilter = 'ALL';
+    let currentPage  = 1;
+    const pageSize   = 5;
+
+    // ============================================================
+    // HELPERS
+    // ============================================================
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getStatusBadgeClass(status) {
+        if (status === 'SUCCESS')
+            return 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300';
+        if (status === 'WARNING')
+            return 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300';
+        return 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300';
+    }
+
+    function getHeaderBgClass(status) {
+        if (status === 'SUCCESS') return 'bg-green-600 dark:bg-green-700';
+        if (status === 'WARNING') return 'bg-amber-500 dark:bg-amber-600';
+        return 'bg-red-600 dark:bg-red-700';
+    }
+
+    function getStatusDetailBadgeClass(status) {
+        if (status === 'SUCCESS')
+            return 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800';
+        if (status === 'WARNING')
+            return 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800';
+        return 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800';
+    }
+
+    function getFilteredLogs() {
+        const q = searchQuery.toLowerCase();
+        return allLogs.filter(log => {
+            const matchesSearch =
+                (log.username || '').toLowerCase().includes(q) ||
+                (log.app      || '').toLowerCase().includes(q) ||
+                (log.github   || '').toLowerCase().includes(q);
+            const matchesStatus = statusFilter === 'ALL' || log.status === statusFilter;
+            return matchesSearch && matchesStatus;
+        });
+    }
+
+    function getPagedLogs() {
+        const filtered = getFilteredLogs();
+        const start = (currentPage - 1) * pageSize;
+        return filtered.slice(start, start + pageSize);
+    }
+
+    function getTotalPages() {
+        return Math.ceil(getFilteredLogs().length / pageSize) || 1;
+    }
+
+    // ============================================================
+    // RENDER
+    // ============================================================
+    function renderTable() {
+        const tbody   = document.getElementById('logTableBody');
+        const paged   = getPagedLogs();
+        const filtered = getFilteredLogs();
+
+        // Update info text
+        document.getElementById('shownCount').textContent = paged.length;
+        document.getElementById('totalCount').textContent = filtered.length;
+
+        // Update pagination UI
+        document.getElementById('currentPageNum').textContent = currentPage;
+        document.getElementById('totalPagesNum').textContent  = getTotalPages();
+        document.getElementById('paginationControls').style.display =
+            getTotalPages() > 1 ? 'inline-flex' : 'none';
+        document.getElementById('btnPrev').disabled = currentPage === 1;
+        document.getElementById('btnNext').disabled = currentPage === getTotalPages();
+
+        // Render rows
+        tbody.innerHTML = '';
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="px-6 py-12 text-center
+                                           text-gray-400 dark:text-gray-500 italic
+                                           bg-gray-50/30 dark:bg-gray-800/30">
+                        Tidak ada data log deployment yang cocok dengan filter pencarian.
+                    </td>
+                </tr>`;
+            return;
+        }
+
+        paged.forEach(log => {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-blue-50/40 dark:hover:bg-blue-900/20 cursor-pointer ' +
+                           'transition-colors group';
+            tr.addEventListener('click', () => openLogDetail(log));
+
+            tr.innerHTML = `
+                <td class="px-6 py-4 font-semibold
+                           text-gray-700 dark:text-gray-200
+                           group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    ${escapeHtml(log.username)}
+                </td>
+                <td class="px-6 py-4 font-mono text-xs
+                           text-purple-700 dark:text-purple-400">
+                    ${escapeHtml(log.app)}
+                </td>
+                <td class="px-6 py-4 text-xs
+                           text-gray-400 dark:text-gray-500 max-w-xs truncate">
+                    ${escapeHtml(log.github)}
+                </td>
+                <td class="px-6 py-4 text-xs text-gray-500 dark:text-gray-400">
+                    ${escapeHtml(log.tanggal)}
+                </td>
+                <td class="px-6 py-4 text-center">
+                    <span class="${getStatusBadgeClass(log.status)}
+                                 text-[11px] font-extrabold
+                                 px-2.5 py-1 rounded-full inline-block">
+                        ${escapeHtml(log.status)}
+                    </span>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // ============================================================
+    // MODAL DETAIL
+    // ============================================================
+    function openLogDetail(log) {
+        document.getElementById('logDetailTitle').textContent = 'Detail Log: #' + log.id;
+        document.getElementById('detailOperator').textContent = log.username;
+        document.getElementById('detailTime').textContent     = log.tanggal;
+        document.getElementById('detailApp').textContent      = log.app;
+        document.getElementById('detailTech').textContent     = log.teknologi;
+
+        const githubLink = document.getElementById('detailGithub');
+        githubLink.href        = log.github;
+        githubLink.textContent = log.github;
+
+        const badge = document.getElementById('detailStatus');
+        badge.textContent = log.status;
+        badge.className = 'text-xs font-extrabold px-3 py-1 rounded-full inline-block mt-1 '
+                          + getStatusDetailBadgeClass(log.status);
+
+        const header = document.getElementById('logDetailHeader');
+        header.className = 'text-white px-6 py-4 flex justify-between items-center ' +
+                           'transition-colors ' + getHeaderBgClass(log.status);
+
+        document.getElementById('logDetailModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeLogDetail() {
+        document.getElementById('logDetailModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    // ============================================================
+    // EVENT BINDINGS
+    // ============================================================
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        currentPage = 1;
+        renderTable();
+    });
+
+    document.getElementById('statusFilter').addEventListener('change', (e) => {
+        statusFilter = e.target.value;
+        currentPage = 1;
+        renderTable();
+    });
+
+    document.getElementById('btnPrev').addEventListener('click', () => {
+        if (currentPage > 1) { currentPage--; renderTable(); }
+    });
+
+    document.getElementById('btnNext').addEventListener('click', () => {
+        if (currentPage < getTotalPages()) { currentPage++; renderTable(); }
+    });
+
+    document.getElementById('logDetailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'logDetailModal') closeLogDetail();
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeLogDetail();
+    });
+
+    // ============================================================
+    // CHARTS (dengan dukungan dark mode)
+    // ============================================================
+    const statusLabels = {{ chart_status_labels | safe }};
+    const statusData   = {{ chart_status_data | safe }};
+    const userLabels   = {{ chart_user_labels | safe }};
+    const userData     = {{ chart_user_data | safe }};
+
+    const isDark0 = document.documentElement.classList.contains('dark');
+    const initTextColor = isDark0 ? '#e5e7eb' : '#374151';
+    const initGridColor = isDark0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+
+    const statusChart = new Chart(
+        document.getElementById('statusChart').getContext('2d'),
+        {
             type: 'doughnut',
             data: {
                 labels: statusLabels,
@@ -260,11 +579,21 @@
                     borderWidth: 0
                 }]
             },
-            options: { responsive: true, maintainAspectRatio: false }
-        });
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: initTextColor }
+                    }
+                }
+            }
+        }
+    );
 
-        const ctxUser = document.getElementById('userChart').getContext('2d');
-        new Chart(ctxUser, {
+    const userChart = new Chart(
+        document.getElementById('userChart').getContext('2d'),
+        {
             type: 'bar',
             data: {
                 labels: userLabels,
@@ -279,51 +608,52 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: initTextColor }
+                    }
+                },
                 scales: {
-                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    x: {
+                        ticks: { color: initTextColor },
+                        grid:  { color: initGridColor }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, color: initTextColor },
+                        grid:  { color: initGridColor }
+                    }
                 }
             }
-        });
-    </script>
-    <script>
-        // Daftarkan komponen Alpine.js secara global agar tidak bentrok dengan Jinja2
-        document.addEventListener('alpine:init', () => {
-            Alpine.data('dashboardStore', () => ({
-                allLogs: JSON.parse('{{ deployment_logs_json | safe }}'),
-                searchQuery: '',
-                statusFilter: 'ALL',
-                currentPage: 1,
-                pageSize: 5,
-                showModal: false,
-                selectedLog: {},
+        }
+    );
 
-                get filteredLogs() {
-                    return this.allLogs.filter(log => {
-                        const matchesSearch = log.username.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-                                              log.app.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
-                                              log.github.toLowerCase().includes(this.searchQuery.toLowerCase());
-                        const matchesStatus = this.statusFilter === 'ALL' || log.status === this.statusFilter;
-                        return matchesSearch && matchesStatus;
-                    });
-                },
+    function updateChartTheme() {
+        const isDark = document.documentElement.classList.contains('dark');
+        const textColor = isDark ? '#e5e7eb' : '#374151';
+        const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
 
-                get pagedLogs() {
-                    const start = (this.currentPage - 1) * this.pageSize;
-                    const end = start + this.pageSize;
-                    return this.filteredLogs.slice(start, end);
-                },
+        statusChart.options.plugins.legend.labels.color = textColor;
+        statusChart.update();
 
-                get totalPages() {
-                    return Math.ceil(this.filteredLogs.length / this.pageSize) || 1;
-                },
+        userChart.options.plugins.legend.labels.color = textColor;
+        userChart.options.scales.x.ticks.color = textColor;
+        userChart.options.scales.y.ticks.color = textColor;
+        userChart.options.scales.x.grid.color  = gridColor;
+        userChart.options.scales.y.grid.color  = gridColor;
+        userChart.update();
+    }
 
-                openDetail(log) {
-                    this.selectedLog = log;
-                    this.showModal = true;
-                }
-                
-            }));
-        });
-    </script>
-</body>
-</html>
+    // Amati perubahan class di <html> (dari dark toggle di base.html)
+    new MutationObserver(updateChartTheme).observe(
+        document.documentElement,
+        { attributes: true, attributeFilter: ['class'] }
+    );
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    renderTable();
+    if (window.lucide) lucide.createIcons();
+</script>
+{% endblock %}

@@ -1,306 +1,576 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manajemen Template - Deployin</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-50 min-h-screen text-gray-800 font-sans">
+{% extends "base.html" %}
 
-<!-- Navbar Modern (SAMA SEPERTI DI DASHBOARD) -->
-<nav class="bg-blue-600 text-white shadow-md relative z-50">
-    <div class="container mx-auto px-6 py-3 flex justify-between items-center">
+{% block title %}Manajemen Template - DeployIn{% endblock %}
+{% block page_title %}Manajemen Template{% endblock %}
 
-        <a href="/dashboard"
-           class="flex items-center space-x-2 text-2xl font-bold tracking-wider hover:opacity-90 transition">
-            <span>🚀</span>
-            <span>Deployin</span>
-        </a>
+{% block content %}
 
-        <!-- Dropdown Profil Simple untuk halaman Admin -->
-        <div class="flex items-center space-x-4">
-            <a href="/dashboard" class="bg-blue-800 hover:bg-blue-900 px-4 py-2 rounded font-medium transition text-sm">
-                &larr; Ke Dashboard
-            </a>
+<!-- Flash Messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="mb-6 p-4 rounded-xl border
+                        {% if category == 'error' %}
+                            bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800
+                            text-red-700 dark:text-red-300
+                        {% else %}
+                            bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800
+                            text-green-700 dark:text-green-300
+                        {% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<div class="bg-white dark:bg-gray-900 rounded-2xl shadow-soft dark:shadow-2xl
+            border border-gray-100 dark:border-gray-800 transition-colors">
+
+    <!-- Header -->
+    <div class="p-6 border-b border-gray-200 dark:border-gray-800
+                flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100">Daftar Template Anda</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Kelola template deployment yang bisa Anda gunakan.
+            </p>
+        </div>
+        <button type="button" onclick="openFormModal()"
+                class="bg-blue-600 hover:bg-blue-700 text-white font-semibold
+                       py-2.5 px-4 rounded-lg shadow transition
+                       flex items-center justify-center space-x-2">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Tambah Template</span>
+        </button>
+    </div>
+
+    <!-- Table -->
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-gray-50 dark:bg-gray-800/60
+                          text-gray-600 dark:text-gray-300">
+                <tr>
+                    <th class="text-left py-3 px-6 font-semibold">Nama Teknologi</th>
+                    <th class="text-left py-3 px-6 font-semibold">Status</th>
+                    <th class="text-center py-3 px-6 font-semibold">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                {% for t in templates %}
+                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
+                    <td class="py-3 px-6 font-medium text-gray-800 dark:text-gray-100">
+                        {{ t.nama_teknologi }}
+                    </td>
+                    <td class="py-3 px-6">
+                        {% if t.is_global %}
+                            <span class="bg-green-100 dark:bg-green-900/40
+                                         text-green-800 dark:text-green-300
+                                         py-1 px-2.5 rounded-full text-xs font-bold">
+                                Global
+                            </span>
+                        {% else %}
+                            <span class="bg-gray-200 dark:bg-gray-700
+                                         text-gray-800 dark:text-gray-300
+                                         py-1 px-2.5 rounded-full text-xs font-bold">
+                                Pribadi
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-6">
+                        <div class="flex justify-center items-center space-x-1 flex-wrap">
+
+                            <!-- Detail (selalu ada) -->
+                            <button type="button"
+                                    data-template-id="{{ t.id }}"
+                                    onclick="showDetail(this.dataset.templateId)"
+                                    class="inline-flex items-center space-x-1
+                                           text-gray-600 dark:text-gray-400
+                                           hover:text-gray-800 dark:hover:text-gray-200
+                                           hover:bg-gray-100 dark:hover:bg-gray-800
+                                           font-semibold px-2.5 py-1 rounded transition">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                                <span>Detail</span>
+                            </button>
+
+                            {% if current_user.role == 'admin' or t.user_id == current_user.id %}
+                            <!-- Edit -->
+                            <button type="button"
+                                    data-template-id="{{ t.id }}"
+                                    onclick="editTemplate(this.dataset.templateId)"
+                                    class="inline-flex items-center space-x-1
+                                           text-blue-600 dark:text-blue-400
+                                           hover:text-blue-800 dark:hover:text-blue-300
+                                           hover:bg-blue-50 dark:hover:bg-blue-900/30
+                                           font-semibold px-2.5 py-1 rounded transition">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                                <span>Edit</span>
+                            </button>
+
+                            <!-- Hapus -->
+                            <form action="/delete-template/{{ t.id }}" method="POST"
+                                  onsubmit="return confirm('Yakin ingin menghapus template ini?');"
+                                  class="inline-block">
+                                <button type="submit"
+                                        class="inline-flex items-center space-x-1
+                                               text-red-600 dark:text-red-400
+                                               hover:text-red-800 dark:hover:text-red-300
+                                               hover:bg-red-50 dark:hover:bg-red-900/30
+                                               font-semibold px-2.5 py-1 rounded transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    <span>Hapus</span>
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-gray-400 dark:text-gray-600 text-xs italic px-2">
+                                Hanya Baca
+                            </span>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" class="py-10 text-center
+                                           text-gray-500 dark:text-gray-400 italic">
+                        Belum ada template yang dibuat.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block modals %}
+
+<!-- ============================================================
+     MODAL: Tambah / Edit Template
+     ============================================================ -->
+<div id="formModal"
+     class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 backdrop-blur-sm z-50
+            hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl
+                max-w-2xl w-full max-h-[92vh] flex flex-col
+                border border-gray-100 dark:border-gray-800
+                transition-colors">
+
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800
+                    flex justify-between items-center flex-shrink-0">
+            <h3 id="formTitle"
+                class="text-lg font-bold text-gray-800 dark:text-gray-100">
+                Buat Template Baru
+            </h3>
+            <button type="button" onclick="closeFormModal()"
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200
+                           text-2xl leading-none">
+                &times;
+            </button>
+        </div>
+
+        <!-- Body -->
+        <div class="flex-1 overflow-y-auto p-6">
+            <form id="templateForm" action="/manage-templates" method="POST" class="space-y-5">
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5
+                                  text-gray-700 dark:text-gray-300">
+                        Nama Teknologi
+                    </label>
+                    <input type="text" id="nama_teknologi" name="nama_teknologi"
+                           placeholder="Cth: Laravel + Docker"
+                           class="w-full border border-gray-300 dark:border-gray-700
+                                  bg-white dark:bg-gray-800
+                                  text-gray-800 dark:text-gray-100
+                                  placeholder-gray-400 dark:placeholder-gray-500
+                                  px-3 py-2 rounded-lg
+                                  focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                           required>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1
+                                  text-gray-800 dark:text-gray-200">
+                        🛠 Setup Script
+                    </label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                        Script yang dijalankan sekali saat proses deployment
+                        (clone repository, install dependency, migrate database, dll).
+                    </p>
+                    <textarea id="perintah_default" name="perintah_default" rows="6"
+                              onclick="setActiveTextarea(this)"
+                              placeholder="git clone {github_link} {target_dir} && cd {target_dir} && pip install -r requirements.txt"
+                              class="w-full rounded-xl border border-gray-300 dark:border-gray-700
+                                     bg-gray-50 dark:bg-gray-800
+                                     text-gray-800 dark:text-gray-100
+                                     placeholder-gray-400 dark:placeholder-gray-500
+                                     p-3 font-mono text-sm shadow-sm
+                                     focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                              required></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1
+                                  text-gray-800 dark:text-gray-200">
+                        🚀 Startup Command
+                    </label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                        Digunakan hanya untuk memastikan aplikasi berhasil berjalan.
+                        DeployIn akan melakukan health check sebelum menjalankan Production Command.
+                    </p>
+                    <textarea id="startup_command" name="startup_command" rows="4"
+                              onclick="setActiveTextarea(this)"
+                              placeholder="gunicorn --bind {host}:{port} app:app"
+                              class="w-full rounded-xl border border-gray-300 dark:border-gray-700
+                                     bg-gray-50 dark:bg-gray-800
+                                     text-gray-800 dark:text-gray-100
+                                     placeholder-gray-400 dark:placeholder-gray-500
+                                     p-3 font-mono text-sm shadow-sm
+                                     focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                              required></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1
+                                  text-gray-800 dark:text-gray-200">
+                        ⚡ Production Command
+                    </label>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                        Perintah yang dijalankan setelah Startup Command berhasil.
+                        Biasanya berupa daemon, supervisor, pm2, atau systemd.
+                    </p>
+                    <textarea id="production_command" name="production_command" rows="4"
+                              onclick="setActiveTextarea(this)"
+                              placeholder="gunicorn --bind {host}:{port} --daemon app:app"
+                              class="w-full rounded-xl border border-gray-300 dark:border-gray-700
+                                     bg-gray-50 dark:bg-gray-800
+                                     text-gray-800 dark:text-gray-100
+                                     placeholder-gray-400 dark:placeholder-gray-500
+                                     p-3 font-mono text-sm shadow-sm
+                                     focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                              required></textarea>
+                </div>
+
+                <!-- Variabel Otomatis -->
+                <div class="rounded-xl border border-blue-100 dark:border-blue-900/50
+                            bg-blue-50 dark:bg-blue-950/30 p-4">
+                    <p class="mb-3 text-xs font-semibold uppercase tracking-wide
+                              text-blue-700 dark:text-blue-300">
+                        Variabel Otomatis
+                    </p>
+                    <p class="mb-3 text-xs text-blue-600 dark:text-blue-400">
+                        Klik salah satu variabel di bawah untuk menyisipkannya
+                        ke textarea yang sedang aktif.
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="insertTag('{target_dir}')"
+                                class="rounded-lg border border-blue-200 dark:border-blue-800
+                                       bg-white dark:bg-gray-800
+                                       px-3 py-2 text-xs font-semibold
+                                       text-blue-700 dark:text-blue-300
+                                       transition hover:bg-blue-100 dark:hover:bg-blue-900/40">
+                            {target_dir}
+                        </button>
+                        <button type="button" onclick="insertTag('{github_link}')"
+                                class="rounded-lg border border-blue-200 dark:border-blue-800
+                                       bg-white dark:bg-gray-800
+                                       px-3 py-2 text-xs font-semibold
+                                       text-blue-700 dark:text-blue-300
+                                       transition hover:bg-blue-100 dark:hover:bg-blue-900/40">
+                            {github_link}
+                        </button>
+                        <button type="button" onclick="insertTag('{port}')"
+                                class="rounded-lg border border-blue-200 dark:border-blue-800
+                                       bg-white dark:bg-gray-800
+                                       px-3 py-2 text-xs font-semibold
+                                       text-blue-700 dark:text-blue-300
+                                       transition hover:bg-blue-100 dark:hover:bg-blue-900/40">
+                            {port}
+                        </button>
+                        <button type="button" onclick="insertTag('{host}')"
+                                class="rounded-lg border border-indigo-200 dark:border-indigo-800
+                                       bg-white dark:bg-gray-800
+                                       px-3 py-2 text-xs font-semibold
+                                       text-indigo-700 dark:text-indigo-300
+                                       transition hover:bg-indigo-100 dark:hover:bg-indigo-900/40">
+                            {host}
+                        </button>
+                    </div>
+                </div>
+
+                {% if current_user.role == 'admin' %}
+                <div class="flex items-center p-3 rounded-lg
+                            bg-blue-50 dark:bg-blue-950/30
+                            border border-blue-100 dark:border-blue-900/50">
+                    <input type="checkbox" id="is_global" name="is_global"
+                           class="w-4 h-4 text-blue-600 rounded">
+                    <label for="is_global"
+                           class="ml-2 text-sm font-semibold
+                                  text-blue-800 dark:text-blue-200">
+                        Jadikan Template Global
+                        <span class="block text-xs font-normal
+                                     text-blue-600 dark:text-blue-400">
+                            Semua user akan bisa menggunakan template ini.
+                        </span>
+                    </label>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-800
+                    bg-gray-50 dark:bg-gray-800/50
+                    flex justify-end space-x-2 flex-shrink-0">
+            <button type="button" onclick="closeFormModal()"
+                    class="px-4 py-2 text-sm font-semibold rounded-lg
+                           text-gray-600 dark:text-gray-300
+                           hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+                Batal
+            </button>
+            <button type="submit" form="templateForm" id="btnSubmit"
+                    class="px-5 py-2 text-sm font-semibold rounded-lg
+                           bg-blue-600 hover:bg-blue-700 text-white shadow transition">
+                Simpan Template
+            </button>
         </div>
     </div>
-</nav>
-
-<main class="container mx-auto px-6 py-10">
-        <!-- Notifikasi Flash Messages -->
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="mb-6 p-4 rounded {% if category == 'error' %}bg-red-100 text-red-700{% else %}bg-green-100 text-green-700{% endif %}">
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <!-- KOLOM KIRI: Form Tambah/Edit Template -->
-            <div class="lg:col-span-1 lg:order-1 order-2 bg-white p-6 rounded-xl shadow-md border border-gray-100 h-fit">
-                <h2 id="formTitle" class="text-xl font-bold mb-4 border-b pb-2">Buat Template Baru</h2>
-
-                <form id="templateForm" action="/manage-templates" method="POST" class="space-y-4">
-                    <div>
-                        <label class="block text-sm font-semibold mb-1">Nama Teknologi</label>
-                        <input type="text" id="nama_teknologi" name="nama_teknologi" placeholder="Cth: Laravel + Docker" class="w-full border border-gray-300 px-3 py-2 rounded focus:ring-2 focus:ring-blue-500" required>
-                    </div>
-
-                    <div class="space-y-6">
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-800 mb-1">
-                                🛠 Setup Script
-                            </label>
-
-                            <p class="text-xs text-gray-500 mb-2">
-                                Script yang dijalankan sekali saat proses deployment
-                                (clone repository, install dependency, migrate database, dll).
-                            </p>
-
-                            <textarea
-                                id="perintah_default"
-                                name="perintah_default"
-                                rows="7"
-                                onclick="setActiveTextarea(this)"
-                                placeholder="git clone {github_link} {target_dir} && cd {target_dir} && pip install -r requirements.txt"
-                                class="w-full rounded-xl border border-gray-300 bg-gray-50 p-3 font-mono text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                required></textarea>
-                        </div>
+</div>
 
 
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-800 mb-1">
-                                🚀 Startup Command
-                            </label>
+<!-- ============================================================
+     MODAL: Detail Template (Read-only)
+     ============================================================ -->
+<div id="detailModal"
+     class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 backdrop-blur-sm z-50
+            hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl
+                max-w-2xl w-full max-h-[92vh] flex flex-col
+                border border-gray-100 dark:border-gray-800
+                transition-colors">
 
-                            <p class="text-xs text-gray-500 mb-2">
-                                Digunakan hanya untuk memastikan aplikasi berhasil berjalan.
-                                DeployIn akan melakukan health check sebelum menjalankan Production Command.
-                            </p>
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800
+                    flex justify-between items-center flex-shrink-0">
+            <div class="min-w-0">
+                <h3 id="detailTitle"
+                    class="text-lg font-bold text-gray-800 dark:text-gray-100 truncate">
 
-                            <textarea
-                                id="startup_command"
-                                name="startup_command"
-                                rows="4"
-                                onclick="setActiveTextarea(this)"
-                                placeholder="gunicorn --bind {host}:{port} app:app"
-                                class="w-full rounded-xl border border-gray-300 bg-gray-50 p-3 font-mono text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                required></textarea>
-                        </div>
+                </h3>
+                <div class="mt-1">
+                    <span id="detailStatus" class="inline-block text-xs font-bold
+                                                   py-1 px-2 rounded-full">
+                    </span>
+                </div>
+            </div>
+            <button type="button" onclick="closeDetailModal()"
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200
+                           text-2xl leading-none flex-shrink-0 ml-4">
+                &times;
+            </button>
+        </div>
 
+        <div class="flex-1 overflow-y-auto p-6 space-y-4">
 
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-800 mb-1">
-                                ⚡ Production Command
-                            </label>
-
-                            <p class="text-xs text-gray-500 mb-2">
-                                Perintah yang dijalankan setelah Startup Command berhasil.
-                                Biasanya berupa daemon, supervisor, pm2, atau systemd.
-                            </p>
-
-                            <textarea
-                                id="production_command"
-                                name="production_command"
-                                rows="4"
-                                onclick="setActiveTextarea(this)"
-                                placeholder="gunicorn --bind {host}:{port} --daemon app:app"
-                                class="w-full rounded-xl border border-gray-300 bg-gray-50 p-3 font-mono text-sm shadow-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                                required></textarea>
-                        </div>
-
-
-                        <div class="rounded-xl border border-blue-100 bg-blue-50 p-4">
-
-                            <p class="mb-3 text-xs font-semibold uppercase tracking-wide text-blue-700">
-                                Variabel Otomatis
-                            </p>
-
-                            <p class="mb-3 text-xs text-blue-600">
-                                Klik salah satu variabel di bawah untuk menyisipkannya ke textarea yang sedang aktif.
-                            </p>
-
-                            <div class="flex flex-wrap gap-2">
-
-                                <button
-                                    type="button"
-                                    onclick="insertTag('{target_dir}')"
-                                    class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
-                                    {target_dir}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onclick="insertTag('{github_link}')"
-                                    class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
-                                    {github_link}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onclick="insertTag('{port}')"
-                                    class="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
-                                    {port}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onclick="insertTag('{host}')"
-                                    class="rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
-                                    {host}
-                                </button>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                    <!-- Pilihan Global hanya muncul jika Admin -->
-                    {% if current_user.role == 'admin' %}
-                    <div class="flex items-center mt-2 p-3 bg-blue-50 rounded border border-blue-100">
-                        <input type="checkbox" id="is_global" name="is_global" class="w-4 h-4 text-blue-600 rounded">
-                        <label for="is_global" class="ml-2 text-sm font-semibold text-blue-800">
-                            Jadikan Template Global <br>
-                            <span class="text-xs font-normal text-blue-600">Semua user akan bisa menggunakan template ini.</span>
-                        </label>
-                    </div>
-                    {% endif %}
-
-                    <div class="flex space-x-2 mt-4">
-                        <button type="submit" id="btnSubmit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded transition">
-                            Simpan Template
-                        </button>
-                        <button type="button" id="btnCancelEdit" onclick="cancelEdit()" class="hidden w-1/3 bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 rounded transition">
-                            Batal
-                        </button>
-                    </div>
-                </form>
+            <div>
+                <label class="block text-sm font-semibold mb-1
+                              text-gray-800 dark:text-gray-200">
+                    🛠 Setup Script
+                </label>
+                <pre id="detailPerintah"
+                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
+                            bg-gray-50 dark:bg-gray-800
+                            text-gray-800 dark:text-gray-100
+                            p-3 font-mono text-sm
+                            whitespace-pre-wrap break-words"></pre>
             </div>
 
-            <!-- KOLOM KANAN: Daftar Template -->
-            <div class="lg:col-span-2 lg:order-2 order-1 bg-white p-6 rounded-xl shadow-md border border-gray-100">
-                <h2 class="text-xl font-bold mb-4 border-b pb-2">Daftar Template Anda</h2>
+            <div>
+                <label class="block text-sm font-semibold mb-1
+                              text-gray-800 dark:text-gray-200">
+                    🚀 Startup Command
+                </label>
+                <pre id="detailStartup"
+                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
+                            bg-gray-50 dark:bg-gray-800
+                            text-gray-800 dark:text-gray-100
+                            p-3 font-mono text-sm
+                            whitespace-pre-wrap break-words"></pre>
+            </div>
 
-                <div class="overflow-x-auto">
-                    <table class="min-w-full bg-white text-sm">
-                        <thead class="bg-gray-100 text-gray-600">
-                            <tr>
-                                <th class="text-left py-3 px-4 font-semibold">Nama Teknologi</th>
-                                <th class="text-left py-3 px-4 font-semibold">Status</th>
-                                <th class="text-center py-3 px-4 font-semibold">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200">
-                            {% for t in templates %}
-                            <tr class="hover:bg-gray-50">
-                                <td class="py-3 px-4 font-medium">{{ t.nama_teknologi }}</td>
-                                <td class="py-3 px-4">
-                                    {% if t.is_global %}
-                                        <span class="bg-green-100 text-green-800 py-1 px-2 rounded-full text-xs font-bold">Global</span>
-                                    {% else %}
-                                        <span class="bg-gray-200 text-gray-800 py-1 px-2 rounded-full text-xs font-bold">Pribadi</span>
-                                    {% endif %}
-                                </td>
-                                <td class="py-3 px-4 text-center flex justify-center space-x-2">
-
-                                    <!-- Logika Hak Akses Edit -->
-                                    {% if current_user.role == 'admin' or t.user_id == current_user.id %}
-                                        <!-- Tombol Edit -->
-                                        <button onclick="editTemplate('{{ t.id }}', '{{ t.nama_teknologi }}', `{{ t.perintah_default | replace('\n', '\\n') | replace('\r', '') }}`, `{{ t.startup_command }}`, `{{ t.production_command }}`, {% if t.is_global %}true{% else %}false{% endif %})" class="text-blue-500 hover:text-blue-700 font-semibold px-2 py-1 rounded hover:bg-blue-50 transition">
-                                            Edit
-                                        </button>
-
-                                        <!-- Tombol Hapus -->
-                                        <form action="/delete-template/{{ t.id }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus template ini?');">
-                                            <button type="submit" class="text-red-500 hover:text-red-700 font-semibold px-2 py-1 rounded hover:bg-red-50 transition">
-                                                Hapus
-                                            </button>
-                                        </form>
-                                    {% else %}
-                                        <!-- Jika bukan miliknya dan bukan admin -->
-                                        <span class="text-gray-400 text-xs italic">Hanya Baca</span>
-                                    {% endif %}
-
-                                </td>
-                            </tr>
-                            {% else %}
-                            <tr>
-                                <td colspan="3" class="py-6 text-center text-gray-500 italic">Belum ada template yang dibuat.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+            <div>
+                <label class="block text-sm font-semibold mb-1
+                              text-gray-800 dark:text-gray-200">
+                    ⚡ Production Command
+                </label>
+                <pre id="detailProduction"
+                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
+                            bg-gray-50 dark:bg-gray-800
+                            text-gray-800 dark:text-gray-100
+                            p-3 font-mono text-sm
+                            whitespace-pre-wrap break-words"></pre>
             </div>
 
         </div>
-    </main>
 
-    <!-- Script Interaktif -->
-    <script>
-        let activeTextarea = null;
+        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-800
+                    bg-gray-50 dark:bg-gray-800/50
+                    flex justify-end flex-shrink-0">
+            <button type="button" onclick="closeDetailModal()"
+                    class="px-5 py-2 text-sm font-semibold rounded-lg
+                           bg-gray-200 dark:bg-gray-700
+                           hover:bg-gray-300 dark:hover:bg-gray-600
+                           text-gray-800 dark:text-gray-100 transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
 
-        function setActiveTextarea(el) {
-            activeTextarea = el;
+
+{% block scripts %}
+<script>
+    // ============================================================
+    // DATA TEMPLATE dari server (aman dari karakter aneh via tojson)
+    // ============================================================
+    const TEMPLATES = {
+        {% for t in templates %}
+        {{ t.id|tojson }}: {
+            id:         {{ t.id|tojson }},
+            nama:       {{ t.nama_teknologi|tojson }},
+            perintah:   {{ t.perintah_default|tojson }},
+            startup:    {{ t.startup_command|tojson }},
+            production: {{ t.production_command|tojson }},
+            is_global:  {{ 'true' if t.is_global else 'false' }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    let activeTextarea = null;
+
+    // ============================================================
+    // VARIABEL OTOMATIS (insertTag)
+    // ============================================================
+    function setActiveTextarea(el) {
+        activeTextarea = el;
+    }
+
+    function insertTag(tag) {
+        if (!activeTextarea) {
+            alert('Pilih salah satu textarea terlebih dahulu.');
+            return;
+        }
+        const start = activeTextarea.selectionStart;
+        const end   = activeTextarea.selectionEnd;
+        activeTextarea.value =
+            activeTextarea.value.substring(0, start) +
+            tag +
+            activeTextarea.value.substring(end);
+        activeTextarea.selectionStart = activeTextarea.selectionEnd = start + tag.length;
+        activeTextarea.focus();
+    }
+
+    // ============================================================
+    // FORM MODAL (Tambah / Edit)
+    // ============================================================
+    const formModal = document.getElementById('formModal');
+    const formTitle = document.getElementById('formTitle');
+    const formEl    = document.getElementById('templateForm');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const checkbox  = document.getElementById('is_global'); // null jika bukan admin
+
+    function openFormModal() {
+        formTitle.innerText   = 'Buat Template Baru';
+        btnSubmit.innerText   = 'Simpan Template';
+        formEl.action         = '/manage-templates';
+
+        document.getElementById('nama_teknologi').value      = '';
+        document.getElementById('perintah_default').value    = '';
+        document.getElementById('startup_command').value     = '';
+        document.getElementById('production_command').value  = '';
+        if (checkbox) checkbox.checked = false;
+        activeTextarea = null;
+
+        formModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function closeFormModal() {
+        formModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    function editTemplate(id) {
+        const t = TEMPLATES[id];
+        if (!t) return;
+
+        formTitle.innerText = 'Edit Template';
+        btnSubmit.innerText = 'Update Template';
+        formEl.action       = '/edit-template/' + id;
+
+        document.getElementById('nama_teknologi').value      = t.nama;
+        document.getElementById('perintah_default').value    = t.perintah;
+        document.getElementById('startup_command').value     = t.startup;
+        document.getElementById('production_command').value  = t.production;
+        if (checkbox) checkbox.checked = t.is_global;
+
+        activeTextarea = null;
+        formModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.lucide) lucide.createIcons();
+    }
+
+    // ============================================================
+    // DETAIL MODAL (Read-only)
+    // ============================================================
+    const detailModal = document.getElementById('detailModal');
+
+    function showDetail(id) {
+        const t = TEMPLATES[id];
+        if (!t) return;
+
+        document.getElementById('detailTitle').innerText      = t.nama;
+        document.getElementById('detailPerintah').innerText   = t.perintah;
+        document.getElementById('detailStartup').innerText    = t.startup;
+        document.getElementById('detailProduction').innerText = t.production;
+
+        const statusEl = document.getElementById('detailStatus');
+        if (t.is_global) {
+            statusEl.className = 'inline-block bg-green-100 dark:bg-green-900/40 '
+                               + 'text-green-800 dark:text-green-300 '
+                               + 'py-1 px-2 rounded-full text-xs font-bold';
+            statusEl.innerText = 'Global';
+        } else {
+            statusEl.className = 'inline-block bg-gray-200 dark:bg-gray-700 '
+                               + 'text-gray-800 dark:text-gray-300 '
+                               + 'py-1 px-2 rounded-full text-xs font-bold';
+            statusEl.innerText = 'Pribadi';
         }
 
-        function insertTag(tag) {
+        detailModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.lucide) lucide.createIcons();
+    }
 
-            if (!activeTextarea) {
-                alert("Pilih salah satu textarea terlebih dahulu.");
-                return;
-            }
+    function closeDetailModal() {
+        detailModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
 
-            const start = activeTextarea.selectionStart;
-            const end = activeTextarea.selectionEnd;
+    // ============================================================
+    // UX: tutup modal saat klik overlay / tekan ESC
+    // ============================================================
+    formModal.addEventListener('click',   (e) => { if (e.target === formModal)   closeFormModal(); });
+    detailModal.addEventListener('click', (e) => { if (e.target === detailModal) closeDetailModal(); });
 
-            activeTextarea.value =
-                activeTextarea.value.substring(0, start) +
-                tag +
-                activeTextarea.value.substring(end);
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeFormModal(); closeDetailModal(); }
+    });
 
-            activeTextarea.selectionStart =
-            activeTextarea.selectionEnd =
-                start + tag.length;
-
-            activeTextarea.focus();
-        }
-
-        // Fungsi mengubah form menjadi mode Edit
-        function editTemplate(id, nama, perintah, startup, production, isGlobal) {
-            document.getElementById('formTitle').innerText = "Edit Template";
-            document.getElementById('nama_teknologi').value = nama;
-            document.getElementById('perintah_default').value = perintah;
-            document.getElementById("startup_command").value = startup;
-            document.getElementById("production_command").value = production;
-
-            const checkbox = document.getElementById('is_global');
-            if (checkbox) checkbox.checked = isGlobal;
-
-            // Mengubah aksi form untuk menunjuk ke route Edit
-            document.getElementById('templateForm').action = "/edit-template/" + id;
-            document.getElementById('btnSubmit').innerText = "Update Template";
-            document.getElementById('btnCancelEdit').classList.remove('hidden');
-        }
-
-        // Fungsi membatalkan Edit
-        function cancelEdit() {
-            document.getElementById('formTitle').innerText = "Buat Template Baru";
-            document.getElementById('nama_teknologi').value = "";
-            document.getElementById('perintah_default').value = "";
-
-            const checkbox = document.getElementById('is_global');
-            if (checkbox) checkbox.checked = false;
-
-            document.getElementById('templateForm').action = "/manage-templates";
-            document.getElementById('btnSubmit').innerText = "Simpan Template";
-            document.getElementById('btnCancelEdit').classList.add('hidden');
-        }
-    </script>
-</body>
-</html>
+    // Render ikon Lucide untuk halaman ini
+    if (window.lucide) lucide.createIcons();
+</script>
+{% endblock %}

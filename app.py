@@ -37,7 +37,7 @@ def login():
         # Pengecekan password menggunakan bcrypt
         if user and bcrypt.checkpw(password, user.password_hash.encode('utf-8')):
             login_user(user)
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('deployment'))
         else:
             flash('Username atau password salah!', 'error')
 
@@ -53,20 +53,20 @@ def logout():
 # --- RUTE LANDING PAGE (PUBLIK) ---
 @app.route('/')
 def index():
-    # Jika user sudah login, langsung lempar ke dashboard
+    # Jika user sudah login, langsung lempar ke deployment
     if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('deployment'))
     return render_template('landing.html')
 
-# --- RUTE DASHBOARD (HARUS LOGIN) ---
-# Ubah rute dashboard yang tadinya '/' menjadi '/dashboard'
-@app.route('/dashboard')
+# --- RUTE deployment (HARUS LOGIN) ---
+# Ubah rute deployment yang tadinya '/' menjadi '/deployment'
+@app.route('/deployment')
 @login_required
-def dashboard():
+def deployment():
     templates = Template.query.filter(
         (Template.is_global == True) | (Template.user_id == current_user.id)
     ).all()
-    return render_template('dashboard.html', templates=templates)
+    return render_template('deployment.html', templates=templates)
 
 
 # --- API UNTUK MENGAMBIL PERINTAH OTOMATIS SAAT DROPDOWN DIPILIH ---
@@ -728,7 +728,7 @@ def manage_users():
     # Keamanan Ganda: Cek apakah yang akses benar-benar admin
     if current_user.role != 'admin':
         flash('Akses Ditolak! Halaman ini hanya untuk Administrator.', 'error')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('deployment'))
 
     # Jika Admin mengirim form (Tambah User Baru)
     if request.method == 'POST':
@@ -764,7 +764,7 @@ def manage_users():
 def delete_user(id):
     if current_user.role != 'admin':
         flash('Akses Ditolak!', 'error')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('deployment'))
 
     user_to_delete = User.query.get_or_404(id)
 
@@ -800,7 +800,7 @@ def kirim_feedback():
         db.session.commit()
 
         flash('Terima kasih! Laporan/saran Anda berhasil dikirim ke Admin.', 'success')
-        return redirect(url_for('dashboard')) # Alihkan kembali ke dashboard setelah sukses
+        return redirect(url_for('deployment')) # Alihkan kembali ke deployment setelah sukses
 
     return render_template('kirim_feedback.html')
 
@@ -811,7 +811,7 @@ def kirim_feedback():
 def analisa_aplikasi():
     if current_user.role != 'admin':
         flash('Akses Ditolak! Halaman ini hanya untuk Administrator.', 'error')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('deployment'))
 
     # 1. Ambil Data Masukan (Feedback) urut dari yang paling baru
     semua_feedback = Feedback.query.order_by(Feedback.tanggal.desc()).all()
@@ -869,7 +869,7 @@ def update_user(user_id):
     # Proteksi ganda: Pastikan hanya admin yang bisa mengeksekusi
     if current_user.role != 'admin':
         flash('Akses Ditolak! Anda tidak memiliki izin untuk mengubah data.', 'error')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('deployment'))
 
     # Ambil data user dari database berdasarkan ID
     user = User.query.get_or_404(user_id)
@@ -888,7 +888,7 @@ def update_user(user_id):
     username_exist = User.query.filter(User.username == username_baru, User.id != user_id).first()
     if username_exist:
         flash(f'Gagal! Username "{username_baru}" sudah digunakan oleh orang lain.', 'error')
-        return redirect(request.referrer or url_for('dashboard'))
+        return redirect(request.referrer or url_for('deployment'))
 
     try:
         # 1. Update data dasar
@@ -909,7 +909,7 @@ def update_user(user_id):
         db.session.rollback()
         flash(f'Terjadi kesalahan sistem saat memperbarui data: {str(e)}', 'error')
 
-    return redirect(request.referrer or url_for('dashboard'))
+    return redirect(request.referrer or url_for('deployment'))
 
 def init_database():
     # 1. Buka konteks aplikasi agar bisa berinteraksi dengan database

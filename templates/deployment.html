@@ -1,0 +1,515 @@
+{% extends "base.html" %}
+
+{% block title %}DeployIn - Deployment{% endblock %}
+{% block page_title %}Deployment{% endblock %}
+
+{% block content %}
+<div class="bg-white dark:bg-gray-900 p-8 rounded-2xl shadow-soft dark:shadow-2xl
+            border border-gray-100 dark:border-gray-800 transition-colors">
+    <h2 class="text-xl font-bold mb-6 text-gray-700 dark:text-gray-200
+               border-b border-gray-200 dark:border-gray-800 pb-2">
+        Konfigurasi Deployment
+    </h2>
+
+    <form id="deployForm" class="space-y-6">
+        <!-- Pilih Teknologi -->
+        <div>
+            <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+                Pilih Teknologi
+            </label>
+            <select id="teknologi"
+                    class="w-full border border-gray-300 dark:border-gray-700
+                           bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                           px-4 py-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                    required>
+                <option value="" disabled selected>-- Pilih Template Teknologi --</option>
+                {% for t in templates %}
+                    <option value="{{ t.id }}">{{ t.nama_teknologi }} {% if t.is_global %}(Global){% else %}(Pribadi){% endif %}</option>
+                {% endfor %}
+                <option value="new_template" class="font-bold text-blue-700">&#43; Tambah Template Baru...</option>
+            </select>
+        </div>
+
+        <!-- Terminal Read-only -->
+        <div>
+            <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+                Perintah Terminal (Read-only)
+            </label>
+            <textarea id="commandBox" rows="4"
+                      class="w-full border border-gray-700 px-4 py-2 rounded font-mono text-sm
+                             bg-gray-900 dark:bg-black text-green-400
+                             cursor-not-allowed opacity-90 focus:outline-none"
+                      placeholder="Pilih teknologi di atas untuk memuat perintah otomatis..."
+                      readonly required></textarea>
+        </div>
+
+        <!-- Kredensial VPS -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">IP Host VPS</label>
+                <input type="text" id="vpsIp" placeholder="Cth: 192.168.1.100"
+                       class="w-full border border-gray-300 dark:border-gray-700
+                              bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                              placeholder-gray-400 dark:placeholder-gray-500
+                              px-4 py-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                       required>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">Username VPS</label>
+                <input type="text" id="vpsUsername" placeholder="Cth: root / ubuntu"
+                       class="w-full border border-gray-300 dark:border-gray-700
+                              bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                              placeholder-gray-400 dark:placeholder-gray-500
+                              px-4 py-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                       required>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">Password VPS</label>
+                <input type="password" id="vpsPassword" placeholder="***"
+                       class="w-full border border-gray-300 dark:border-gray-700
+                              bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                              placeholder-gray-400 dark:placeholder-gray-500
+                              px-4 py-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                       required>
+            </div>
+        </div>
+
+        <!-- Detail Aplikasi -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">Link Project GitHub</label>
+                <input type="url" id="githubLink" placeholder="https://github.com/username/repo.git"
+                       class="w-full border border-gray-300 dark:border-gray-700
+                              bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                              placeholder-gray-400 dark:placeholder-gray-500
+                              px-4 py-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                       required>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">Port Aplikasi (Gunicorn dll)</label>
+                <input type="number" id="appPort" placeholder="Cth: 8000"
+                       class="w-full border border-gray-300 dark:border-gray-700
+                              bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                              placeholder-gray-400 dark:placeholder-gray-500
+                              px-4 py-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+            </div>
+        </div>
+
+        <!-- Domain -->
+        <div>
+            <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+                Domain / Subdomain Aplikasi (Opsional)
+            </label>
+            <input type="text" id="appDomain" placeholder="Cth: aplikasiku.com atau flask.myid.net"
+                   class="w-full border border-gray-300 dark:border-gray-700
+                          bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                          placeholder-gray-400 dark:placeholder-gray-500
+                          px-4 py-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+            <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-1">
+                Kosongkan jika ingin menembak IP + Port langsung tanpa domain.
+            </p>
+        </div>
+
+        <!-- Tombol ENV -->
+        <div class="flex justify-end">
+            <button type="button" id="btnOpenEnvModal"
+                    class="bg-gray-800 dark:bg-gray-700 hover:bg-gray-900 dark:hover:bg-gray-600
+                           text-white text-xs font-bold py-2 px-4 rounded-lg shadow
+                           flex items-center space-x-2 transition">
+                <span>⚙️ Atur Environment (.env)</span>
+                <span id="envBadge"
+                      class="hidden bg-green-500 text-white font-extrabold px-1.5 py-0.5 rounded text-[10px]">
+                    TERISI
+                </span>
+            </button>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" id="btnDeploy"
+                class="w-full bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500
+                       text-white font-bold py-3 rounded-lg shadow-lg hover:shadow-xl
+                       transition-all duration-150 flex justify-center items-center
+                       disabled:opacity-70 disabled:cursor-not-allowed">
+            <span id="btnText">🚀 Mulai Deploy Sekarang</span>
+            <svg id="loadingSpinner" class="hidden animate-spin ml-3 h-5 w-5 text-white" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+            </svg>
+        </button>
+    </form>
+
+    <!-- Terminal Output -->
+    <div id="terminalOutput" class="mt-8 hidden">
+        <div class="flex justify-between items-center mb-2">
+            <h3 class="text-sm font-bold text-gray-700 dark:text-gray-300">Live Log Eksekusi VPS:</h3>
+            <span id="terminalStatusBadge"
+                  class="text-xs bg-yellow-100 dark:bg-yellow-900/40
+                         text-yellow-800 dark:text-yellow-300
+                         font-semibold px-2 py-0.5 rounded animate-pulse">
+                Menghubungkan...
+            </span>
+        </div>
+        <div class="bg-black text-green-400 p-4 rounded-xl text-sm font-mono overflow-y-auto h-72
+                    border border-gray-800 dark:border-gray-700 shadow-inner"
+             id="logWrapper">
+            <div id="logContent" class="whitespace-pre-wrap inline"></div><span
+                id="terminalCursor" class="terminal-cursor text-green-400 font-bold"></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+    <!-- Modal Port -->
+    <div id="portModal"
+         class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 hidden flex justify-center items-center z-50 p-4">
+        <div class="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-2xl max-w-md w-full
+                    border border-gray-100 dark:border-gray-800 transform transition-all">
+
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="bg-yellow-100 dark:bg-yellow-900/40 p-2 rounded-full
+                            text-yellow-600 dark:text-yellow-400">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100">Peringatan Port</h3>
+            </div>
+
+            <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                Anda mendefinisikan Port <b class="text-gray-800 dark:text-gray-200"><span id="modalPortNum"></span></b>.
+                Apakah Anda ingin menghapus dan mematikan aplikasi yang sedang berjalan di port ini
+                sebelum melakukan deployment baru?
+            </p>
+
+            <p class="text-sm text-gray-600 dark:text-gray-400 mb-6 p-3 rounded
+                      bg-gray-50 dark:bg-gray-800/60
+                      border border-gray-200 dark:border-gray-700">
+                Uji akses web Anda saat ini di sini:<br>
+                <a id="modalLink" href="#" target="_blank"
+                   class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300
+                          underline font-bold break-all mt-1 inline-block"></a>
+            </p>
+
+            <div class="flex justify-end space-x-3 mt-2">
+                <button type="button" id="btnCancelModal"
+                        class="bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700
+                               text-gray-700 dark:text-gray-200 px-4 py-2 rounded font-semibold transition">
+                    Batal
+                </button>
+                <button type="button" id="btnHapusDeploy"
+                        class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded font-bold shadow-md transition">
+                    Ya, Hapus &amp; Deploy
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal ENV -->
+    <div id="envModal"
+         class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 backdrop-blur-sm z-50 hidden
+                flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden
+                    border border-gray-100 dark:border-gray-800">
+
+            <div class="bg-gray-900 dark:bg-gray-950 text-white px-6 py-4 flex justify-between items-center">
+                <h3 class="font-bold flex items-center space-x-2">
+                    <span>📄</span> <span>Konfigurasi File .env</span>
+                </h3>
+                <button type="button" id="btnCloseEnvModal"
+                        class="text-gray-400 hover:text-white font-bold text-xl leading-none">
+                    &times;
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <p class="text-sm text-gray-800 dark:text-gray-300 leading-relaxed">
+                    Salin dan tempel (paste) isi variabel <em>Environment</em> Anda dalam bentuk plain text
+                    di bawah ini. File ini akan otomatis dibuat di dalam folder root aplikasi Anda saat deployment.
+                </p>
+
+                <div class="bg-amber-50 dark:bg-amber-900/20 border-l-4 border-amber-500
+                            p-3 rounded-r-xl flex items-start space-x-2.5">
+                    <span class="text-amber-600 dark:text-amber-400 font-semibold text-base mt-0.5">⚠️</span>
+                    <div class="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                        <span class="font-bold text-amber-900 dark:text-amber-100">Penting:</span>
+                        Untuk sementara agar database dapat terhubung di server DeployIn, pastikan Anda mengatur
+                        <code class="bg-amber-100 dark:bg-amber-800/60 px-1 py-0.5 rounded font-mono font-bold
+                                     text-amber-900 dark:text-amber-100">DB_USER=rio</code> dan
+                        <code class="bg-amber-100 dark:bg-amber-800/60 px-1 py-0.5 rounded font-mono font-bold
+                                     text-amber-900 dark:text-amber-100">DB_PASSWORD=123</code>.
+                    </div>
+                </div>
+
+                <textarea id="envPlainContent" rows="8"
+                          placeholder="DB_HOST=localhost&#10;DB_PASS=rahasia123&#10;SECRET_KEY=my_secret_key"
+                          class="w-full font-mono text-xs
+                                 bg-gray-50 dark:bg-gray-800
+                                 border border-gray-300 dark:border-gray-700
+                                 text-gray-800 dark:text-gray-100
+                                 placeholder-gray-400 dark:placeholder-gray-500
+                                 p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition"></textarea>
+            </div>
+
+            <div class="px-6 py-4 bg-gray-50 dark:bg-gray-800/60 flex justify-end space-x-3
+                        border-t border-gray-200 dark:border-gray-800">
+                <button type="button" id="btnCancelEnv"
+                        class="px-4 py-2 text-sm font-semibold
+                               text-gray-600 dark:text-gray-300
+                               hover:text-gray-800 dark:hover:text-white transition">
+                    Batal
+                </button>
+                <button type="button" id="btnSaveEnv"
+                        class="px-5 py-2 text-sm font-semibold
+                               bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500
+                               text-white rounded-xl shadow transition">
+                    Simpan Konfigurasi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Success -->
+    <div id="deploySuccessModal"
+         class="fixed inset-0 hidden bg-black/60 dark:bg-black/80 backdrop-blur-sm z-[999]
+                flex items-center justify-center p-5">
+        <div class="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl max-w-md w-full overflow-hidden
+                    border border-gray-100 dark:border-gray-800">
+
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white text-center">
+                <div class="text-6xl mb-3">🎉</div>
+                <h2 class="text-2xl font-bold">Deployment Berhasil!</h2>
+                <p class="text-blue-100 mt-2 text-sm">Aplikasi berhasil diproses oleh DeployIn.</p>
+            </div>
+
+            <div class="p-6">
+                <p class="text-gray-700 dark:text-gray-300 leading-relaxed">
+                    Terima kasih telah menggunakan <strong>DeployIn</strong>.
+                    <br><br>
+                    Jika aplikasi ini membantu pekerjaan Anda, mohon dukung pengembangannya dengan memberikan
+                    <strong>⭐ Star</strong> pada repository GitHub.
+                </p>
+
+                <div class="grid grid-cols-2 gap-3 mt-7">
+                    <a href="https://github.com/AbilFadliAhmad/DeployIn.git" target="_blank" id="btnGithubStar"
+                       class="bg-gray-900 hover:bg-black dark:bg-gray-800 dark:hover:bg-gray-700
+                              text-white py-3 rounded-xl font-bold text-center transition">
+                        ⭐ Beri Star
+                    </a>
+                    <button id="btnLater"
+                            class="bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700
+                                   text-gray-800 dark:text-gray-100 rounded-xl font-semibold transition">
+                        Nanti Saja
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const dropdown          = document.getElementById('teknologi');
+        const commandBox        = document.getElementById('commandBox');
+        const vpsIp             = document.getElementById('vpsIp');
+        const vpsPassword       = document.getElementById('vpsPassword');
+        const vpsUsername       = document.getElementById('vpsUsername');
+        const appPort           = document.getElementById('appPort');
+        const githubLink        = document.getElementById('githubLink');
+        const form              = document.getElementById('deployForm');
+        const btnDeploy         = document.getElementById('btnDeploy');
+        const portModal         = document.getElementById('portModal');
+        const envModal          = document.getElementById('envModal');
+        const btnOpenEnvModal   = document.getElementById('btnOpenEnvModal');
+        const btnCloseEnvModal  = document.getElementById('btnCloseEnvModal');
+        const btnCancelEnv      = document.getElementById('btnCancelEnv');
+        const btnSaveEnv        = document.getElementById('btnSaveEnv');
+        const envPlainContent   = document.getElementById('envPlainContent');
+        const envBadge          = document.getElementById('envBadge');
+
+        const githubModal       = document.getElementById('deploySuccessModal');
+        const btnCloseGithubModal = document.getElementById('btnLater');
+        const btnGithubStar     = document.getElementById('btnGithubStar');
+
+        function showGithubStarModal() {
+            if (localStorage.getItem('deployin_star_prompted')) return;
+            githubModal.classList.remove('hidden');
+            localStorage.setItem('deployin_star_prompted', 'true');
+        }
+        btnCloseGithubModal.onclick = () => githubModal.classList.add('hidden');
+        btnGithubStar.onclick       = () => localStorage.setItem('deployin_star_prompted', 'true');
+
+        let envDataString = '';
+        let isProcessing  = false;
+
+        if (localStorage.getItem('deployin_ip'))       vpsIp.value       = localStorage.getItem('deployin_ip');
+        if (localStorage.getItem('deployin_pass'))     vpsPassword.value = localStorage.getItem('deployin_pass');
+        if (localStorage.getItem('deployin_port'))     appPort.value     = localStorage.getItem('deployin_port');
+        if (localStorage.getItem('deployin_username')) vpsUsername.value = localStorage.getItem('deployin_username');
+
+        dropdown.addEventListener('change', async function () {
+            if (this.value === 'new_template') {
+                window.location.href = '/manage-templates';
+                return;
+            }
+            commandBox.value = 'Mengambil perintah...';
+            try {
+                const response = await fetch(`/api/get_template/${this.value}`);
+                const data = await response.json();
+                commandBox.value = data.status === 'success' ? data.perintah_default : 'Gagal mengambil data.';
+            } catch (error) {
+                commandBox.value = 'Terjadi kesalahan jaringan.';
+            }
+        });
+
+        btnOpenEnvModal.addEventListener('click', () => envModal.classList.remove('hidden'));
+        const tutupModal = () => envModal.classList.add('hidden');
+        btnCloseEnvModal.addEventListener('click', tutupModal);
+        btnCancelEnv.addEventListener('click', tutupModal);
+
+        btnSaveEnv.addEventListener('click', () => {
+            envDataString = envPlainContent.value.trim();
+            envBadge.classList.toggle('hidden', envDataString === '');
+            tutupModal();
+        });
+
+        async function typeText(targetElement, text, speed = 15) {
+            for (let i = 0; i < text.length; i++) {
+                if (!isProcessing) break;
+                targetElement.innerText += text.charAt(i);
+                const wrapper = document.getElementById('logWrapper');
+                wrapper.scrollTop = wrapper.scrollHeight;
+                await new Promise(r => setTimeout(r, speed));
+            }
+        }
+        async function deleteText(targetElement, speed = 10) {
+            let text = targetElement.innerText;
+            while (text.length > 0) {
+                text = text.substring(0, text.length - 1);
+                targetElement.innerText = text;
+                await new Promise(r => setTimeout(r, speed));
+            }
+        }
+        async function startWaitingLoop(targetElement) {
+            const kalimatMenunggu = [
+                'Sedang memproses skrip deployment di server target...',
+                'Mengunduh pembaharuan kode dari repositori GitHub...',
+                'Konfigurasi lingkungan server...'
+            ];
+            let index = 0;
+            while (isProcessing) {
+                let teksSekarang = kalimatMenunggu[index % kalimatMenunggu.length];
+                await typeText(targetElement, teksSekarang, 40);
+                if (isProcessing) await new Promise(r => setTimeout(r, 3000));
+                if (isProcessing) {
+                    await deleteText(targetElement, 15);
+                    await new Promise(r => setTimeout(r, 300));
+                }
+                index++;
+            }
+        }
+
+        async function prosesDeployment(payload) {
+            const terminal    = document.getElementById('terminalOutput');
+            const logContent  = document.getElementById('logContent');
+            const btnText     = document.getElementById('btnText');
+            const spinner     = document.getElementById('loadingSpinner');
+            const statusBadge = document.getElementById('terminalStatusBadge');
+
+            isProcessing = true;
+            btnText.innerText = 'Memproses Deployment...';
+            spinner.classList.remove('hidden');
+            btnDeploy.disabled = true;
+            btnDeploy.classList.add('opacity-70', 'cursor-not-allowed');
+
+            terminal.classList.remove('hidden');
+            logContent.innerText = '';
+            statusBadge.innerText = 'PROCESSING';
+            statusBadge.className = 'text-xs bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300 font-semibold px-2 py-0.5 rounded animate-pulse';
+
+            startWaitingLoop(logContent);
+
+            try {
+                const response = await fetch('/api/execute_deploy', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+
+                isProcessing = false;
+                logContent.innerText = result.log;
+
+                if (result.status === 'success' || result.status === 'warning') {
+                    logContent.innerText += '\n\n[DEPLOYIN] ✅ Proses Eksekusi Selesai Sukses!';
+                    statusBadge.innerText = 'SUCCESS';
+                    statusBadge.className = 'text-xs bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 font-semibold px-2 py-0.5 rounded';
+                    setTimeout(showGithubStarModal, 800);
+                } else {
+                    logContent.innerText += '\n\n[DEPLOYIN] ❌ Proses Eksekusi Gagal di VPS!';
+                    statusBadge.innerText = 'FAILED';
+                    statusBadge.className = 'text-xs bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 font-semibold px-2 py-0.5 rounded';
+                }
+            } catch (error) {
+                isProcessing = false;
+                logContent.innerText = `\n\n[DEPLOYIN] ❌ Gagal menghubungi server internal: ${error.message}`;
+                statusBadge.innerText = 'ERROR';
+                statusBadge.className = 'text-xs bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 font-semibold px-2 py-0.5 rounded';
+            } finally {
+                const wrapper = document.getElementById('logWrapper');
+                wrapper.scrollTop = wrapper.scrollHeight;
+                isProcessing = false;
+                btnText.innerText = '🚀 Mulai Deploy Sekarang';
+                spinner.classList.add('hidden');
+                btnDeploy.disabled = false;
+                btnDeploy.classList.remove('opacity-70', 'cursor-not-allowed');
+            }
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            localStorage.setItem('deployin_ip', vpsIp.value);
+            localStorage.setItem('deployin_pass', vpsPassword.value);
+            localStorage.setItem('deployin_port', appPort.value);
+            localStorage.setItem('deployin_username', vpsUsername.value);
+
+            let payload = {
+                ip: vpsIp.value,
+                password: vpsPassword.value,
+                github_link: githubLink.value,
+                port: appPort.value,
+                perintah: commandBox.value,
+                kill_port: false,
+                template_id: document.getElementById('teknologi').value,
+                env: envDataString,
+                domain: document.getElementById('appDomain').value
+            };
+
+            if (appPort.value.trim() !== '') {
+                document.getElementById('modalPortNum').innerText = appPort.value;
+                const webLink = `http://${vpsIp.value}:${appPort.value}`;
+
+                const linkElement = document.getElementById('modalLink');
+                linkElement.href = webLink;
+                linkElement.innerText = webLink;
+
+                portModal.classList.remove('hidden');
+
+                document.getElementById('btnCancelModal').onclick = () => portModal.classList.add('hidden');
+                document.getElementById('btnHapusDeploy').onclick = () => {
+                    portModal.classList.add('hidden');
+                    payload.kill_port = true;
+                    prosesDeployment(payload);
+                };
+            }
+        });
+
+        // Render ulang ikon untuk modal & form page ini (jika ada <i data-lucide>)
+        if (window.lucide) lucide.createIcons();
+    });
+</script>
+{% endblock %}
