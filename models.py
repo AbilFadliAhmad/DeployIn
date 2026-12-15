@@ -4,6 +4,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 import os # Tambahkan ini di atas
 from datetime import datetime, timezone
+import uuid
 
 # Inisialisasi Flask
 app = Flask(__name__)
@@ -65,24 +66,46 @@ class Feedback(db.Model):
 
 # --- TABEL UNTUK MELACAK AKTIVITAS DEPLOYMENT (UNTUK GRAFIK ANALISA) ---
 class DeploymentLog(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    status = db.Column(db.String(20), nullable=False)
+    __tablename__ = 'deployment_logs'
 
-    # PENAMBAHAN KOLOM BARU:
-    github_link = db.Column(db.String(255), nullable=True)  # Nilai True jika link opsional
-    app = db.Column(db.String(100), nullable=False)  # Nama aplikasi yang di-deploy
+    id = db.Column(db.String(36), primary_key=True,
+                   default=lambda: str(uuid.uuid4()))
 
-    # Hubungkan ke id dari tabel 'templates'
+    # relasi
+    user_id     = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     template_id = db.Column(db.Integer, db.ForeignKey('templates.id'), nullable=True)
 
-    # PERBAIKAN: Menambahkan nama variabel 'tanggal'
-    tanggal = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    # identitas deploy
+    app         = db.Column(db.String(100), nullable=False)
+    github_link = db.Column(db.String(255), nullable=True)
+    trigger_type= db.Column(db.String(20), default='manual')  # manual | webhook
+    branch      = db.Column(db.String(100), nullable=True)
+    commit_sha  = db.Column(db.String(40), nullable=True)
 
-    # RELASI:
-    user = db.relationship('User', backref='deployments')
-    # Relasi agar bisa memanggil log.template langsung di python
+    # target
+    ip       = db.Column(db.String(45), nullable=True)
+    port     = db.Column(db.Integer, nullable=True)
+    domain   = db.Column(db.String(255), nullable=True)
+    ssh_user = db.Column(db.String(50), nullable=True)
+
+    # status & progres
+    status        = db.Column(db.String(20), default='pending')  # pending|running|success|failed
+    current_stage = db.Column(db.String(50), nullable=True)
+
+    # kegagalan & metrik
+    error_type  = db.Column(db.String(50), nullable=True)
+    error_msg   = db.Column(db.Text, nullable=True)
+    exit_code   = db.Column(db.Integer, nullable=True)
+    duration_ms = db.Column(db.Integer, nullable=True)
+
+    # waktu
+    started_at  = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    finished_at = db.Column(db.DateTime, nullable=True)
+
+    # relasi ORM
+    user     = db.relationship('User', backref='deployments')
     template = db.relationship('Template', backref='deployment_logs')
+
 
 
 # Fungsi untuk membuat database pertama kali
