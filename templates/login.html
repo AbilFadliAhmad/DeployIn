@@ -4,65 +4,271 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Deployin</title>
+
+    <!-- ANTI-FLASH (default DARK, sama seperti landing) -->
+    <script>
+        (function() {
+            const saved = localStorage.getItem('deployin_theme');
+            if (saved !== 'light') {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 </head>
-<body class="bg-gray-50 min-h-screen flex items-center justify-center font-sans">
 
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 border border-gray-100">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans
+             antialiased min-h-screen flex items-center justify-center p-4 relative
+             overflow-hidden transition-colors duration-300">
 
-        <div class="text-center mb-8">
-            <div class="text-4xl mb-2">🚀</div>
-            <h2 class="text-2xl font-bold text-gray-800">Masuk ke Deployin</h2>
-            <p class="text-gray-500 text-sm mt-1">Masukkan kredensial Anda untuk melanjutkan</p>
-        </div>
+    <!-- ✨ BACKGROUND GEOMETRI: dot-grid + radial fade -->
+    <svg class="absolute inset-0 w-full h-full text-slate-400 dark:text-slate-600
+                opacity-[0.15] dark:opacity-[0.08] pointer-events-none" aria-hidden="true">
+        <defs>
+            <pattern id="loginDots" width="32" height="32" patternUnits="userSpaceOnUse">
+                <circle cx="1.5" cy="1.5" r="1" fill="currentColor"/>
+            </pattern>
+            <radialGradient id="loginDotsFade" cx="50%" cy="50%" r="70%">
+                <stop offset="0%" stop-color="white" stop-opacity="1"/>
+                <stop offset="100%" stop-color="white" stop-opacity="0"/>
+            </radialGradient>
+            <mask id="loginDotsMask">
+                <rect width="100%" height="100%" fill="url(#loginDotsFade)"/>
+            </mask>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#loginDots)" mask="url(#loginDotsMask)"/>
+    </svg>
 
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="mb-4 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded text-sm" role="alert">
-                        {{ message }}
+    <!-- ✨ Ornamen geometri -->
+    <div class="absolute top-[10%] left-[8%] w-24 h-24 border border-purple-300/40 dark:border-purple-700/40 rotate-45 rounded-lg pointer-events-none"></div>
+    <div class="absolute bottom-[12%] right-[10%] w-16 h-16 border border-indigo-300/40 dark:border-indigo-700/40 rotate-45 rounded-lg pointer-events-none"></div>
+    <svg class="absolute top-[20%] right-[15%] w-4 h-4 text-purple-400/60 dark:text-purple-600/60" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2 L22 20 L2 20 Z"/>
+    </svg>
+    <svg class="absolute bottom-[20%] left-[15%] w-3 h-3 text-indigo-400/60 dark:text-indigo-600/60" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2 L22 20 L2 20 Z"/>
+    </svg>
+
+    <!-- Theme toggle -->
+    <button id="themeToggle" type="button" aria-label="Toggle dark mode"
+            class="fixed top-4 right-4 z-50 p-2 rounded-full
+                   text-slate-600 dark:text-slate-300
+                   bg-white/70 dark:bg-slate-900/70 backdrop-blur
+                   border border-slate-200 dark:border-slate-800
+                   hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+        <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+    </button>
+
+    <!-- Card container -->
+    <div class="relative w-full max-w-md">
+
+        <div class="bg-white/90 dark:bg-slate-900/70 backdrop-blur-xl
+                    rounded-2xl shadow-2xl shadow-slate-900/10 dark:shadow-black/50
+                    border border-slate-200/80 dark:border-slate-800 p-8">
+
+            <!-- Header logo -->
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center gap-2.5 mb-1">
+                    <div class="bg-gradient-to-br from-purple-600 to-indigo-600 p-2 rounded-xl shadow-lg shadow-purple-500/30">
+                        <i data-lucide="rocket" class="w-5 h-5 text-white"></i>
                     </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        <form action="/login" method="POST" class="space-y-6">
-            <div>
-                <label class="block text-sm font-semibold mb-2 text-gray-700">Username</label>
-                <input type="text" name="username" placeholder="Masukkan username" class="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-gray-50" required>
+                    <span class="font-bold text-xl tracking-tight">Deployin</span>
+                </div>
+                <h2 id="formTitle" class="text-2xl font-bold text-slate-900 dark:text-white mt-3 tracking-tight">
+                    Masuk ke Akun
+                </h2>
+                <p id="formSubtitle" class="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                    Masukkan kredensial Anda untuk melanjutkan
+                </p>
             </div>
 
-            <div>
-                <label class="block text-sm font-semibold mb-2 text-gray-700">Password</label>
-                <input type="password" name="password" placeholder="••••••••" class="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-gray-50" required>
+            <!-- Tabs -->
+            <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800/60 rounded-lg mb-6">
+                <button type="button" id="tabLogin"
+                        class="px-4 py-2 text-sm font-semibold rounded-md transition-all
+                               bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm">
+                    Masuk
+                </button>
+                <button type="button" id="tabRegister"
+                        class="px-4 py-2 text-sm font-semibold rounded-md transition-all
+                               text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                    Daftar
+                </button>
             </div>
 
-            <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 rounded-lg shadow-md transition duration-200">
-                Masuk
-            </button>
-        </form>
+            <!-- Flash messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="mb-4 flex items-start gap-2.5 p-3 rounded-lg border-l-4 text-sm
+                                    {% if category == 'success' %}
+                                        bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-300
+                                    {% else %}
+                                        bg-red-50 dark:bg-red-950/40 border-red-500 text-red-800 dark:text-red-300
+                                    {% endif %}"
+                             role="alert">
+                            <i data-lucide="{% if category == 'success' %}check-circle{% else %}alert-circle{% endif %}"
+                               class="w-4 h-4 flex-shrink-0 mt-0.5"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
 
-        <div class="relative flex py-4 items-center mt-4">
-            <div class="flex-grow border-t border-gray-200"></div>
-            <span class="flex-shrink mx-4 text-gray-400 text-xs font-medium uppercase tracking-wider">Kendala Masuk?</span>
-            <div class="flex-grow border-t border-gray-200"></div>
-        </div>
+            <!-- LOGIN FORM -->
+            <form id="loginForm" action="/login" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Username</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                        <input type="text" name="username" placeholder="Masukkan username" autocomplete="username"
+                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Password</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                        <input type="password" name="password" placeholder="••••••••" autocomplete="current-password"
+                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
+                    </div>
+                </div>
+                <button type="submit"
+                        class="w-full inline-flex items-center justify-center gap-2
+                               bg-slate-900 dark:bg-white text-white dark:text-slate-900
+                               hover:bg-slate-800 dark:hover:bg-slate-200
+                               font-semibold py-3 rounded-lg transition-all">
+                    Masuk
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </form>
 
-        <a href="https://wa.me/6285117660334?text=Halo%20Admin%20Deployin%2c%20saya%20mengalami%20kendala%20saat%20mencoba%20masuk%20ke%20halaman%20dashboard.%20Mohon%20bantuannya%20untuk%20mengecek%20status%20akun%20saya.%20Terima%20kasih!"
-           target="_blank"
-           class="w-full inline-flex items-center justify-center space-x-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 rounded-lg shadow-sm transition duration-200 transform active:scale-98">
-            <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397 0 11.93 0c3.166.001 6.142 1.233 8.379 3.473 2.238 2.24 3.466 5.214 3.466 8.384 0 6.533-5.338 11.882-11.87 11.882-1.996-.001-3.955-.5-5.69-1.448L0 24zm6.59-4.817c1.66.985 3.292 1.503 5.279 1.505 5.352 0 9.704-4.322 9.706-9.634.002-2.573-1.002-4.993-2.83-6.824C16.903 2.401 14.49 1.393 11.93 1.393c-5.357 0-9.713 4.321-9.715 9.634-.001 1.897.494 3.748 1.433 5.394l-.993 3.63 3.73-.974z"/>
-            </svg>
-            <span>Hubungi Admin via WhatsApp</span>
-        </a>
+            <!-- REGISTER FORM -->
+            <form id="registerForm" action="/register" method="POST" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Username</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                        <input type="text" name="username" placeholder="Pilih username" autocomplete="username"
+                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Password</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                        <input type="password" name="password" placeholder="Minimal 6 karakter" autocomplete="new-password"
+                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required minlength="6">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Konfirmasi Password</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                        <input type="password" name="confirm_password" placeholder="Ulangi password" autocomplete="new-password"
+                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required minlength="6">
+                    </div>
+                </div>
+                <button type="submit"
+                        class="w-full inline-flex items-center justify-center gap-2
+                               bg-slate-900 dark:bg-white text-white dark:text-slate-900
+                               hover:bg-slate-800 dark:hover:bg-slate-200
+                               font-semibold py-3 rounded-lg transition-all">
+                    Daftar Akun
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                </button>
+            </form>
 
-        <div class="mt-6 text-center">
-            <a href="/" class="text-sm text-gray-500 hover:text-purple-600 transition">
-                &larr; Kembali ke Halaman Utama
+            <!-- Divider -->
+            <div class="relative flex py-5 items-center">
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+                <span class="flex-shrink mx-4 text-slate-400 dark:text-slate-500 text-[10px] font-semibold uppercase tracking-widest">Butuh Bantuan?</span>
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+            </div>
+
+            <!-- WhatsApp -->
+            <a href="https://wa.me/6285117660334?text=Halo%20Admin%20Deployin%2c%20saya%20mengalami%20kendala%20saat%20mencoba%20masuk%20ke%20halaman%20dashboard.%20Mohon%20bantuannya%20untuk%20mengecek%20status%20akun%20saya.%20Terima%20kasih!"
+               target="_blank" rel="noopener"
+               class="w-full inline-flex items-center justify-center gap-2
+                      bg-emerald-500/10 dark:bg-emerald-500/10
+                      hover:bg-emerald-500/20 dark:hover:bg-emerald-500/20
+                      text-emerald-700 dark:text-emerald-400
+                      border border-emerald-500/30 hover:border-emerald-500/50
+                      font-semibold text-sm py-2.5 rounded-lg transition-all">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                Hubungi Admin via WhatsApp
             </a>
+
+            <!-- Back to home -->
+            <div class="mt-5 text-center">
+                <a href="/" class="inline-flex items-center gap-1.5 text-sm
+                                  text-slate-500 dark:text-slate-400
+                                  hover:text-purple-600 dark:hover:text-purple-400 transition">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                    Kembali ke Halaman Utama
+                </a>
+            </div>
         </div>
+
+        <p class="text-center text-xs text-slate-400 dark:text-slate-600 mt-6">
+            © 2024 Deployin. Deploy ringan dari GitHub ke VPS.
+        </p>
     </div>
 
+    <script>
+        lucide.createIcons();
+
+        // Theme toggle
+        document.getElementById('themeToggle').addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('deployin_theme', isDark ? 'dark' : 'light');
+        });
+
+        // Tab switch
+        const tabLogin    = document.getElementById('tabLogin');
+        const tabRegister = document.getElementById('tabRegister');
+        const loginForm   = document.getElementById('loginForm');
+        const registerForm= document.getElementById('registerForm');
+        const formTitle   = document.getElementById('formTitle');
+        const formSubtitle= document.getElementById('formSubtitle');
+
+        const ACTIVE   = ['bg-white','dark:bg-slate-900','text-slate-900','dark:text-white','shadow-sm'];
+        const INACTIVE = ['text-slate-600','dark:text-slate-400'];
+
+        function setTab(tab) {
+            const isLogin = tab === 'login';
+            loginForm.classList.toggle('hidden', !isLogin);
+            registerForm.classList.toggle('hidden', isLogin);
+            formTitle.textContent    = isLogin ? 'Masuk ke Akun' : 'Buat Akun Baru';
+            formSubtitle.textContent = isLogin
+                ? 'Masukkan kredensial Anda untuk melanjutkan'
+                : 'Daftar gratis — deploy pertama dalam 3 menit';
+
+            tabLogin.classList.remove(...ACTIVE, ...INACTIVE);
+            tabRegister.classList.remove(...ACTIVE, ...INACTIVE);
+            (isLogin ? tabLogin : tabRegister).classList.add(...ACTIVE);
+            (isLogin ? tabRegister : tabLogin).classList.add(...INACTIVE);
+        }
+
+        tabLogin.addEventListener('click',    () => setTab('login'));
+        tabRegister.addEventListener('click', () => setTab('register'));
+
+        // Buka tab register jika URL ?tab=register
+        if (new URLSearchParams(location.search).get('tab') === 'register') setTab('register');
+    </script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 .venv
 venv
 ENV
-env
+.env
 
 # Cache Python
 __pycache__/

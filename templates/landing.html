@@ -1,46 +1,530 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <!-- [1] META + TITLE -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Selamat Datang - Deployin</title>
+    <title>Deployin — Deploy GitHub ke VPS, tanpa ribet</title>
+
+    <!-- [2] ANTI-FLASH: jalan SEBELUM Tailwind render -->
+    <script>
+        (function() {
+            const saved = localStorage.getItem('deployin_theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (saved === 'dark' || (!saved && prefersDark)) {
+                document.documentElement.classList.add('dark');
+            } else if (!saved) {
+                document.documentElement.classList.remove('dark');
+            }
+        })();
+    </script>
+
+    <!-- [3] TAILWIND + darkMode class -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' };</script>
+
+    <!-- [4] LUCIDE ICONS -->
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 </head>
-<!-- Latar belakang gradient penuh warna -->
-<body class="relative min-h-screen bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 overflow-hidden font-sans flex items-center justify-center">
 
-    <!-- Elemen Desain Geometris Latar Belakang -->
-    <div class="absolute top-10 left-10 w-72 h-72 bg-blue-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-pulse"></div>
-    <div class="absolute bottom-10 right-20 w-96 h-96 bg-yellow-400 rounded-full mix-blend-multiply filter blur-2xl opacity-50 animate-pulse" style="animation-delay: 2s;"></div>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans
+             antialiased overflow-x-hidden transition-colors duration-300">
 
-    <!-- Bentuk Kotak & Segitiga Abstrak -->
-    <div class="absolute top-1/4 right-1/4 w-32 h-32 bg-white/20 backdrop-blur-sm transform rotate-45 border border-white/30 rounded-lg"></div>
-    <div class="absolute bottom-1/4 left-1/4 w-48 h-48 bg-pink-400/30 backdrop-blur-md transform -rotate-12 rounded-[2rem] border border-white/20"></div>
+    <!-- ================= [5] NAVBAR ================= -->
+    <nav class="sticky top-0 z-50 bg-white/80 dark:bg-slate-950
+                border-b border-slate-200/60 dark:border-slate-800/60">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-gradient-to-br from-purple-600 to-indigo-600 p-2 rounded-xl shadow-lg shadow-purple-500/30">
+                    <i data-lucide="rocket" class="w-5 h-5 text-white"></i>
+                </div>
+                <span class="font-bold text-xl tracking-tight">Deployin</span>
+            </div>
 
-    <!-- Konten Utama (Glassmorphism Card) -->
-    <div class="relative z-10 w-full max-w-lg p-10 bg-white/10 backdrop-blur-lg rounded-3xl shadow-2xl border border-white/20 text-center">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="themeToggle" type="button" aria-label="Toggle dark mode"
+                        class="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <i data-lucide="sun"  class="w-5 h-5 hidden dark:block"></i>
+                    <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+                </button>
 
-        <div class="mb-6 inline-block bg-white/20 p-4 rounded-2xl shadow-inner transform -rotate-6">
-            <span class="text-6xl">🚀</span>
-        </div>
-
-        <h1 class="text-5xl font-extrabold text-white mb-4 tracking-tight drop-shadow-md">
-            Deployin.
-        </h1>
-        <p class="text-lg text-white/90 mb-8 leading-relaxed font-medium">
-            Sistem orkestrasi deployment otomatis dari GitHub ke VPS Anda.
-            Tanpa ribet, tanpa batas, tentukan teknologimu sendiri.
-        </p>
-
-        <div class="flex flex-col space-y-4">
-            <a href="/login" class="w-full bg-white text-purple-700 font-bold text-lg py-4 rounded-xl shadow-lg hover:bg-gray-100 hover:scale-105 transition transform duration-200">
-                Masuk (Login) Sekarang
-            </a>
-            <div class="text-white/70 text-sm mt-4">
-                Aplikasi internal eksklusif. Hubungi administrator untuk mendapatkan akses.
+                <!-- GitHub Star Button (menggantikan Masuk + Mulai Gratis) -->
+                <a href="https://github.com/AbilFadliAhmad/deployin" target="_blank" rel="noopener"
+                aria-label="Star Deployin di GitHub"
+                class="group inline-flex items-center gap-2 bg-white dark:bg-slate-900
+                        border border-slate-200 dark:border-slate-700
+                        hover:border-amber-300 dark:hover:border-amber-500
+                        text-slate-700 dark:text-slate-200
+                        text-sm font-semibold pl-3 pr-3 py-2 rounded-lg
+                        hover:shadow-lg hover:shadow-amber-500/10 transition-all">
+                    <!-- GitHub mark (inline SVG, pasti tampil) -->
+                    <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current" aria-hidden="true">
+                        <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+                    </svg>
+                    <span class="hidden sm:inline">Star</span>
+                    <span class="flex items-center gap-1 pl-2 ml-0.5 border-l border-slate-200 dark:border-slate-700
+                                text-amber-600 dark:text-amber-400">
+                        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current" aria-hidden="true">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                        <span id="githubStars">1.2k</span>
+                    </span>
+                </a>
             </div>
         </div>
-    </div>
+    </nav>
+
+    <!-- ✨ GEOMETRI: grid pattern -->
+    <svg class="absolute inset-0 w-full h-full text-slate-900 dark:text-slate-100 opacity-[0.06] dark:opacity-[0.08]" aria-hidden="true">
+        <defs>
+            <pattern id="heroGrid" width="56" height="56" patternUnits="userSpaceOnUse">
+                <path d="M 56 0 L 0 0 0 56" fill="none" stroke="currentColor" stroke-width="1"/>
+            </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#heroGrid)"/>
+    </svg>
+
+    <!-- ✨ GEOMETRI: garis diagonal -->
+    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-px h-40 bg-gradient-to-b from-transparent via-purple-400/50 to-transparent dark:via-purple-600/50"></div>
+
+    <!-- ✨ GEOMETRI: kotak rotasi (diamond) -->
+    <div class="absolute top-32 right-[12%] w-20 h-20 border border-purple-300/60 dark:border-purple-700/50 rotate-45 rounded-md opacity-60"></div>
+    <div class="absolute bottom-24 left-[10%] w-14 h-14 border border-indigo-300/60 dark:border-indigo-700/50 rotate-45 rounded-md opacity-60"></div>
+
+    <!-- ✨ GEOMETRI: titik-titik segitiga -->
+    <svg class="absolute top-16 left-[18%] w-6 h-6 text-purple-400 dark:text-purple-600 opacity-50" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2 L22 20 L2 20 Z"/>
+    </svg>
+    <svg class="absolute bottom-20 right-[18%] w-5 h-5 text-indigo-400 dark:text-indigo-600 opacity-50" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2 L22 20 L2 20 Z"/>
+    </svg>
+
+    <!-- ================= [6] HERO ================= -->
+    <section class="relative overflow-hidden py-24 md:py-32">
+        <div class="absolute inset-0 bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50
+                    dark:from-indigo-950/30 dark:via-purple-950/30 dark:to-pink-950/30"></div>
+        <div class="absolute top-20 left-10 w-72 h-72 bg-purple-300/40 rounded-full blur-3xl dark:bg-purple-500/20"></div>
+        <div class="absolute bottom-20 right-10 w-96 h-96 bg-indigo-300/40 rounded-full blur-3xl dark:bg-indigo-500/20"></div>
+
+        <div class="relative max-w-4xl mx-auto px-6 text-center">
+            <div class="inline-flex items-center gap-2 bg-white/70 dark:bg-slate-900/70
+                        border border-slate-200 dark:border-slate-700 rounded-full px-4 py-1.5 mb-6
+                        text-slate-700 dark:text-slate-300 text-sm font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                Deploy GitHub → VPS otomatis
+            </div>
+
+            <h1 class="text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight mb-6 leading-[1.05]">
+                Deploy aplikasi<br>
+                <span class="bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-500 bg-clip-text text-transparent">
+                    tanpa ribet.
+                </span>
+            </h1>
+
+            <p class="text-lg md:text-xl text-slate-600 dark:text-slate-400 mb-10 max-w-2xl mx-auto leading-relaxed">
+                Sistem orkestrasi deployment dari GitHub ke VPS Anda.
+                Isi repo, kredensial VPS, klik deploy — selesai dalam hitungan menit.
+            </p>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center mb-16">
+                <a href="/login"
+                   class="inline-flex items-center justify-center gap-2 bg-slate-900 dark:bg-white
+                          text-white dark:text-slate-900 font-bold px-7 py-4 rounded-xl
+                          hover:bg-slate-800 dark:hover:bg-slate-200 shadow-lg transition">
+                    Mulai Sekarang — Gratis
+                    <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                </a>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 max-w-xl mx-auto">
+                <div class="text-center">
+                    <div class="text-3xl md:text-4xl font-bold">3 menit</div>
+                    <div class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">setup pertama</div>
+                </div>
+                <div class="text-center border-x border-slate-200 dark:border-slate-800">
+                    <div class="text-3xl md:text-4xl font-bold">Gratis</div>
+                    <div class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">biaya selamanya</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-3xl md:text-4xl font-bold">∞</div>
+                    <div class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">deploy tanpa batas</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= [6b] HOW IT WORKS — HEXAGON STYLE ================= -->
+    <section class="relative py-20 md:py-24 px-6 bg-white dark:bg-slate-900/50
+                    border-y border-slate-200 dark:border-slate-800 overflow-hidden">
+
+        <!-- Geometri dekoratif -->
+        <div class="absolute top-8 left-[8%] w-16 h-16 border border-purple-300/60 dark:border-purple-700/50 rotate-45 rounded-md opacity-50 pointer-events-none"></div>
+        <div class="absolute bottom-8 right-[8%] w-24 h-24 border border-indigo-300/60 dark:border-indigo-700/50 rotate-45 rounded-md opacity-40 pointer-events-none"></div>
+        <svg class="absolute top-1/2 right-[3%] w-4 h-4 text-purple-400 dark:text-purple-600 opacity-50" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2 L22 20 L2 20 Z"/>
+        </svg>
+
+        <div class="max-w-6xl mx-auto relative">
+            <div class="text-center mb-14">
+                <div class="inline-flex items-center gap-3 text-sm font-semibold uppercase tracking-widest
+                            text-purple-600 dark:text-purple-400 mb-3">
+                    <span class="w-8 h-px bg-purple-400 dark:bg-purple-600"></span>
+                    Cara Kerja
+                    <span class="w-8 h-px bg-purple-400 dark:bg-purple-600"></span>
+                </div>
+                <h2 class="text-3xl md:text-4xl font-bold mb-4">
+                    Tiga langkah. Itu saja.
+                </h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
+                    Dari login sampai aplikasi jalan di VPS Anda — tanpa perlu buka SSH.
+                </p>
+            </div>
+
+            <div class="relative">
+                <!-- Garis penghubung -->
+                <div class="hidden md:block absolute top-9 left-[16.66%] right-[16.66%] h-px
+                            bg-gradient-to-r from-purple-300 via-indigo-300 to-pink-300
+                            dark:from-purple-700 dark:via-indigo-700 dark:to-pink-700"></div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
+
+                    <!-- Step 1 -->
+                    <div class="relative text-center group">
+                        <div class="relative z-10 w-16 h-16 mx-auto mb-5
+                                    bg-gradient-to-br from-purple-500 to-indigo-600
+                                    flex items-center justify-center
+                                    shadow-lg shadow-purple-500/30
+                                    group-hover:scale-105 transition-transform"
+                            style="clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);">
+                            <i data-lucide="log-in" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <div class="text-xs font-bold text-purple-600 dark:text-purple-400 mb-2 tracking-wider">LANGKAH 1</div>
+                        <h3 class="font-bold text-lg mb-2">Login</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+                            Masuk ke akun Deployin Anda. Tidak perlu install apa pun di komputer.
+                        </p>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div class="relative text-center group">
+                        <div class="relative z-10 w-16 h-16 mx-auto mb-5
+                                    bg-gradient-to-br from-indigo-500 to-purple-600
+                                    flex items-center justify-center
+                                    shadow-lg shadow-indigo-500/30
+                                    group-hover:scale-105 transition-transform"
+                            style="clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);">
+                            <i data-lucide="settings" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-2 tracking-wider">LANGKAH 2</div>
+                        <h3 class="font-bold text-lg mb-2">Isi Konfigurasi</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+                            Link repo GitHub, username & host VPS, password, pilih template — atau isi manual.
+                        </p>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div class="relative text-center group">
+                        <div class="relative z-10 w-16 h-16 mx-auto mb-5
+                                    bg-gradient-to-br from-pink-500 to-purple-600
+                                    flex items-center justify-center
+                                    shadow-lg shadow-pink-500/30
+                                    group-hover:scale-105 transition-transform"
+                            style="clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);">
+                            <i data-lucide="rocket" class="w-6 h-6 text-white"></i>
+                        </div>
+                        <div class="text-xs font-bold text-pink-600 dark:text-pink-400 mb-2 tracking-wider">LANGKAH 3</div>
+                        <h3 class="font-bold text-lg mb-2">Klik Deploy</h3>
+                        <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+                            Proses berjalan otomatis. Pantau log real-time. Update & rollback kapan saja.
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= [7] BENEFITS ================= -->
+    <section class="relative py-20 md:py-24 px-6 overflow-hidden">
+
+        <!-- ✨ BACKGROUND: dot-grid dengan radial fade -->
+        <svg class="absolute inset-0 -z-10 w-full h-full text-slate-400 dark:text-slate-600 opacity-[0.18] dark:opacity-[0.15]" aria-hidden="true">
+            <defs>
+                <pattern id="benefitsDots" width="32" height="32" patternUnits="userSpaceOnUse">
+                    <circle cx="1.5" cy="1.5" r="1" fill="currentColor"/>
+                </pattern>
+                <radialGradient id="dotsFade" cx="50%" cy="40%" r="60%">
+                    <stop offset="0%"  stop-color="white" stop-opacity="1"/>
+                    <stop offset="65%" stop-color="white" stop-opacity="0.4"/>
+                    <stop offset="100%" stop-color="white" stop-opacity="0"/>
+                </radialGradient>
+                <mask id="dotsMask">
+                    <rect width="100%" height="100%" fill="url(#dotsFade)"/>
+                </mask>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#benefitsDots)" mask="url(#dotsMask)"/>
+        </svg>
+
+        <!-- ✨ Ornamen geometri (floating) -->
+        <div class="absolute top-24 left-[5%] w-20 h-20 border border-purple-300/40 dark:border-purple-700/40 rotate-45 rounded-lg -z-10 pointer-events-none"></div>
+        <div class="absolute bottom-20 right-[6%] w-14 h-14 border border-indigo-300/40 dark:border-indigo-700/40 rotate-45 rounded-lg -z-10 pointer-events-none"></div>
+        <svg class="absolute top-1/3 right-[4%] w-3.5 h-3.5 text-purple-400/60 dark:text-purple-600/60 -z-10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2 L22 20 L2 20 Z"/>
+        </svg>
+        <svg class="absolute bottom-1/4 left-[8%] w-3 h-3 text-indigo-400/60 dark:text-indigo-600/60 -z-10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2 L22 20 L2 20 Z"/>
+        </svg>
+
+        <div class="max-w-6xl mx-auto relative">
+
+            <!-- Header -->
+            <div class="text-center mb-16">
+                <div class="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-purple-600 dark:text-purple-400 mb-4">
+                    <span class="w-8 h-px bg-current opacity-50"></span>
+                    Kenapa Deployin
+                    <span class="w-8 h-px bg-current opacity-50"></span>
+                </div>
+                <h2 class="text-3xl md:text-4xl font-bold mb-4 tracking-tight leading-tight">
+                    Semua yang Anda butuh.
+                    <span class="block text-slate-500 dark:text-slate-400 font-semibold">Tidak lebih, tidak kurang.</span>
+                </h2>
+                <p class="text-slate-600 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
+                    Dibuat untuk deploy ringan — tanpa kompleksitas yang tidak perlu.
+                </p>
+            </div>
+
+            <!-- Grid kartu -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+                <!-- 01 -->
+                <div class="group relative bg-white dark:bg-slate-900/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6
+                            hover:border-purple-300/70 dark:hover:border-purple-700/60
+                            hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/30
+                            transition-all duration-300">
+                    <div class="flex items-start justify-between mb-5">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500/15 to-purple-500/5 dark:from-purple-500/25 dark:to-purple-500/10
+                                    border border-purple-200/60 dark:border-purple-500/20
+                                    flex items-center justify-center
+                                    group-hover:scale-105 transition-transform">
+                            <i data-lucide="git-branch" class="w-5 h-5 text-purple-600 dark:text-purple-400"></i>
+                        </div>
+                        <span class="text-[10px] font-mono tracking-widest text-slate-300 dark:text-slate-700 group-hover:text-purple-400 dark:group-hover:text-purple-500 transition">01</span>
+                    </div>
+                    <h3 class="font-semibold text-[15px] mb-2 tracking-tight">Deploy dari GitHub</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Cukup isi link repo. Deployin clone, setup, dan jalankan aplikasi di VPS — tanpa buka terminal.
+                    </p>
+                </div>
+
+                <!-- 02 -->
+                <div class="group relative bg-white dark:bg-slate-900/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6
+                            hover:border-indigo-300/70 dark:hover:border-indigo-700/60
+                            hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/30
+                            transition-all duration-300">
+                    <div class="flex items-start justify-between mb-5">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-500/15 to-indigo-500/5 dark:from-indigo-500/25 dark:to-indigo-500/10
+                                    border border-indigo-200/60 dark:border-indigo-500/20
+                                    flex items-center justify-center
+                                    group-hover:scale-105 transition-transform">
+                            <i data-lucide="rotate-ccw" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+                        </div>
+                        <span class="text-[10px] font-mono tracking-widest text-slate-300 dark:text-slate-700 group-hover:text-indigo-400 dark:group-hover:text-indigo-500 transition">02</span>
+                    </div>
+                    <h3 class="font-semibold text-[15px] mb-2 tracking-tight">Rollback Satu Klik</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Update bermasalah? Kembali ke commit sebelumnya kapan saja — riwayat versi tersimpan otomatis.
+                    </p>
+                </div>
+
+                <!-- 03 -->
+                <div class="group relative bg-white dark:bg-slate-900/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6
+                            hover:border-emerald-300/70 dark:hover:border-emerald-700/60
+                            hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/30
+                            transition-all duration-300">
+                    <div class="flex items-start justify-between mb-5">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 dark:from-emerald-500/25 dark:to-emerald-500/10
+                                    border border-emerald-200/60 dark:border-emerald-500/20
+                                    flex items-center justify-center
+                                    group-hover:scale-105 transition-transform">
+                            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
+                        </div>
+                        <span class="text-[10px] font-mono tracking-widest text-slate-300 dark:text-slate-700 group-hover:text-emerald-400 dark:group-hover:text-emerald-500 transition">03</span>
+                    </div>
+                    <h3 class="font-semibold text-[15px] mb-2 tracking-tight">Data Anda Aman</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Password VPS hanya hidup di memori saat deploy — tidak pernah disimpan di database. Log terenkripsi.
+                    </p>
+                </div>
+
+                <!-- 04 -->
+                <div class="group relative bg-white dark:bg-slate-900/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6
+                            hover:border-pink-300/70 dark:hover:border-pink-700/60
+                            hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/30
+                            transition-all duration-300">
+                    <div class="flex items-start justify-between mb-5">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-pink-500/15 to-pink-500/5 dark:from-pink-500/25 dark:to-pink-500/10
+                                    border border-pink-200/60 dark:border-pink-500/20
+                                    flex items-center justify-center
+                                    group-hover:scale-105 transition-transform">
+                            <i data-lucide="layers" class="w-5 h-5 text-pink-600 dark:text-pink-400"></i>
+                        </div>
+                        <span class="text-[10px] font-mono tracking-widest text-slate-300 dark:text-slate-700 group-hover:text-pink-400 dark:group-hover:text-pink-500 transition">04</span>
+                    </div>
+                    <h3 class="font-semibold text-[15px] mb-2 tracking-tight">Multi Teknologi</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Python, Node.js, PHP, Go, Ruby, dan lainnya — via template komunitas atau buat sendiri.
+                    </p>
+                </div>
+
+                <!-- 05 -->
+                <div class="group relative bg-white dark:bg-slate-900/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6
+                            hover:border-amber-300/70 dark:hover:border-amber-700/60
+                            hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/30
+                            transition-all duration-300">
+                    <div class="flex items-start justify-between mb-5">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500/15 to-amber-500/5 dark:from-amber-500/25 dark:to-amber-500/10
+                                    border border-amber-200/60 dark:border-amber-500/20
+                                    flex items-center justify-center
+                                    group-hover:scale-105 transition-transform">
+                            <i data-lucide="activity" class="w-5 h-5 text-amber-600 dark:text-amber-400"></i>
+                        </div>
+                        <span class="text-[10px] font-mono tracking-widest text-slate-300 dark:text-slate-700 group-hover:text-amber-400 dark:group-hover:text-amber-500 transition">05</span>
+                    </div>
+                    <h3 class="font-semibold text-[15px] mb-2 tracking-tight">Log & Analisa</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Riwayat lengkap semua deploy: kapan, sukses atau gagal, berapa lama. Visualisasi tren performa.
+                    </p>
+                </div>
+
+                <!-- 06 -->
+                <div class="group relative bg-white dark:bg-slate-900/60 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6
+                            hover:border-blue-300/70 dark:hover:border-blue-700/60
+                            hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 dark:hover:shadow-black/30
+                            transition-all duration-300">
+                    <div class="flex items-start justify-between mb-5">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500/15 to-blue-500/5 dark:from-blue-500/25 dark:to-blue-500/10
+                                    border border-blue-200/60 dark:border-blue-500/20
+                                    flex items-center justify-center
+                                    group-hover:scale-105 transition-transform">
+                            <i data-lucide="badge-dollar-sign" class="w-5 h-5 text-blue-600 dark:text-blue-400"></i>
+                        </div>
+                        <span class="text-[10px] font-mono tracking-widest text-slate-300 dark:text-slate-700 group-hover:text-blue-400 dark:group-hover:text-blue-500 transition">06</span>
+                    </div>
+                    <h3 class="font-semibold text-[15px] mb-2 tracking-tight">100% Gratis</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Tanpa langganan, tanpa biaya tersembunyi. Semua fitur terbuka untuk setiap pengguna.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= [8] CTA ================= -->
+    <section class="py-20 md:py-24 px-6">
+        <div class="max-w-4xl mx-auto relative overflow-hidden rounded-2xl
+                    bg-slate-900 dark:bg-slate-900
+                    border border-slate-800 dark:border-slate-800
+                    p-10 md:p-14 text-center
+                    shadow-2xl shadow-slate-900/30 dark:shadow-black/50">
+
+            <!-- Subtle purple glow di atas -->
+            <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[320px]
+                        bg-purple-600/25 blur-3xl rounded-full pointer-events-none"></div>
+
+            <!-- Grid pattern halus -->
+            <svg class="absolute inset-0 w-full h-full text-white opacity-[0.05]" aria-hidden="true">
+                <defs>
+                    <pattern id="ctaGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" stroke-width="1"/>
+                    </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#ctaGrid)"/>
+            </svg>
+
+            <!-- Geometri sudut -->
+            <div class="absolute top-6 right-6 w-12 h-12 border border-white/10 rotate-45 rounded-md pointer-events-none"></div>
+            <div class="absolute bottom-6 left-6 w-8 h-8 border border-white/10 rotate-45 rounded-md pointer-events-none"></div>
+
+            <div class="relative">
+                <h2 class="text-3xl md:text-4xl font-bold text-white mb-3 tracking-tight">
+                    Siap deploy aplikasi Anda?
+                </h2>
+                <p class="text-slate-400 text-base md:text-lg mb-8 max-w-md mx-auto leading-relaxed">
+                    Mulai deploy pertama dalam 3 menit. Gratis selamanya.
+                </p>
+                <a href="/login"
+                class="inline-flex items-center gap-2 bg-white text-slate-900 font-semibold px-7 py-3.5 rounded-lg
+                        hover:bg-slate-100 transition-colors">
+                    Masuk Sekarang
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= [9] FOOTER ================= -->
+    <footer class="relative border-t border-slate-200 dark:border-slate-800 py-10 px-6 overflow-hidden">
+
+        <!-- Hatch geometri di atas -->
+        <div class="absolute inset-x-0 top-0 h-16 pointer-events-none opacity-50">
+            <svg class="w-full h-full text-purple-400 dark:text-purple-600" preserveAspectRatio="none" viewBox="0 0 1200 64" aria-hidden="true">
+                <defs>
+                    <pattern id="footHatch" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                        <line x1="0" y1="0" x2="0" y2="24" stroke="currentColor" stroke-width="1" stroke-opacity="0.3"/>
+                    </pattern>
+                </defs>
+                <rect width="1200" height="64" fill="url(#footHatch)"/>
+            </svg>
+        </div>
+
+        <!-- Diamond pojok kanan -->
+        <div class="absolute bottom-4 right-6 w-8 h-8 border border-slate-300/60 dark:border-slate-700/60 rotate-45 rounded-sm pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4
+                    text-sm text-slate-500 dark:text-slate-400 relative">
+
+            <div class="flex items-center gap-2">
+                <i data-lucide="rocket" class="w-4 h-4"></i>
+                <span>© 2024 Deployin. Deploy ringan dari GitHub ke VPS.</span>
+            </div>
+
+            <div class="flex items-center gap-6">
+                <a href="https://wa.me/6285117660334" target="_blank" rel="noopener"
+                class="hover:text-purple-600 dark:hover:text-purple-400 transition inline-flex items-center gap-1.5">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                    WhatsApp
+                </a>
+                <a href="/login" class="hover:text-purple-600 dark:hover:text-purple-400 transition">Masuk</a>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- ================= [10] SCRIPT ================= -->
+    <script>
+        lucide.createIcons();
+
+        const themeToggle = document.getElementById('themeToggle');
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('deployin_theme', isDark ? 'dark' : 'light');
+        });
+
+        // Ambil jumlah bintang GitHub secara dinamis
+        (async () => {
+            try {
+                const res  = await fetch('https://api.github.com/repos/AbilFadliAhmad/deployin');
+                if (!res.ok) return;
+                const data = await res.json();
+                const el   = document.getElementById('githubStars');
+                if (el && typeof data.stargazers_count === 'number') {
+                    const n = data.stargazers_count;
+                    el.textContent = n >= 1000 ? (n / 1000).toFixed(1) + 'k' : n;
+                }
+            } catch (_) { /* biarkan nilai statis */ }
+        })();
+    </script>
 
 </body>
 </html>
