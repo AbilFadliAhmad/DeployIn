@@ -3,7 +3,7 @@ from flask import request, render_template, redirect, url_for, flash, jsonify
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 import bcrypt
 import paramiko
-from models import app, db, User, Feedback, DeploymentLog, Template
+from models import app, db, User, Template, DeploymentLog
 import json
 from sqlalchemy import func
 from werkzeug.security import generate_password_hash
@@ -49,7 +49,7 @@ def login():
 @login_required
 def logout():
     logout_user()
-    return redirect(url_for('login'))
+    return redirect(url_for('index'))
 
 # --- RUTE LANDING PAGE (PUBLIK) ---
 @app.route('/')
@@ -395,18 +395,6 @@ def execute_deploy():
     username = data.get('username', 'root')
     host = "127.0.0.1" if domain else "0.0.0.0"
 
-    template = Template.query.get(template_id)
-
-    if not template:
-        return jsonify({
-            "status": "error",
-            "log": "Template tidak ditemukan."
-        }), 404
-
-    # Ambil data dari database
-    perintah_mentah = template.perintah_default
-    startup_command = template.startup_command
-    production_command = template.production_command
 
     if not all([ip, password, github_link, perintah_mentah, startup_command, production_command, port]):
         return jsonify({'status': 'error', 'log': 'Semua field utama harus diisi!'}), 400
@@ -938,24 +926,25 @@ def init_database():
 
             # 4. Looping untuk membuat object User secara massal
             for nama in daftar_nama:
-                baru = User(username=nama, password_hash=hashed_pw, role='user')
+                baru = User()
+                baru.username = nama
+                baru.password_hash = hashed_pw
+                baru.role = 'user'
                 db.session.add(baru)
 
             # 5. Buat Template Global
             templates = [
                 Template(
-                    nama_teknologi='Python Flask (Gunicorn)',
-                    perintah_default='pkill -f "gunicorn.*:{port}" || true && mkdir -p /deployin && cd /deployin && mkdir -p flask && cd flask && rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && {env} sudo apt install python3-pip python3-venv nginx -y && python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt && pip install gunicorn && rm -rf gunicorn.conf.py && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && sudo ufw allow 22',
+                    technology='Python Flask (Gunicorn)',
+                    default_command='pkill -f "gunicorn.*:{port}" || true && mkdir -p /deployin && cd /deployin && mkdir -p flask && cd flask && rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && {env} sudo apt install python3-pip python3-venv nginx -y && python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt && pip install gunicorn && rm -rf gunicorn.conf.py && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && sudo ufw allow 22',
+                    default_application_path='cd /deployin/flask/{target_dir} && source venv/bin/activate && gunicorn --bind {host}:{port} app:app --daemon',
                     is_global=True,
-                    startup_command='cd /deployin/flask/{target_dir} && source venv/bin/activate && gunicorn --bind {host}:{port} app:app',
-                    production_command='cd /deployin/flask/{target_dir} && source venv/bin/activate && gunicorn --bind {host}:{port} app:app --daemon'
                 ),
                 Template(
-                    nama_teknologi='Laravel',
-                    perintah_default='pkill -f "php artisan serve.*:{port}" || true && mkdir -p /deployin && cd /deployin && mkdir -p laravel && cd laravel && sudo rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && sudo apt-get update && sudo apt-get install -y php-cli php-fpm php-mbstring php-xml php-bcmath php-curl php-tokenizer php-zip php-sqlite3 php-mysql unzip nginx curl && curl -sS https://getcomposer.org/installer | php && sudo mv composer.phar /usr/local/bin/composer && {env} composer install --no-dev --optimize-autoloader -n && php artisan key:generate && php artisan migrate --force -n && php artisan storage:link || true && chmod -R 775 storage bootstrap/cache && sudo chown -R www-data:www-data . && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && sudo ufw allow 22',
+                    technology='Laravel',
+                    default_command='pkill -f "php artisan serve.*:{port}" || true && mkdir -p /deployin && cd /deployin && mkdir -p laravel && cd laravel && sudo rm -rf {target_dir} && git clone {github_link} {target_dir} && cd {target_dir} && sudo apt-get update && sudo apt-get install -y php-cli php-fpm php-mbstring php-xml php-bcmath php-curl php-tokenizer php-zip php-sqlite3 php-mysql unzip nginx curl && curl -sS https://getcomposer.org/installer | php && sudo mv composer.phar /usr/local/bin/composer && {env} composer install --no-dev --optimize-autoloader -n && php artisan key:generate && php artisan migrate --force -n && php artisan storage:link || true && chmod -R 775 storage bootstrap/cache && sudo chown -R www-data:www-data . && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw allow {port} && sudo ufw allow 22',
+                    default_application_path='cd /deployin/laravel/{target_dir} && php artisan serve --host={host} --port={port}',
                     is_global=True,
-                    startup_command='cd /deployin/laravel/{target_dir} && php artisan serve --host={host} --port={port}',
-                    production_command='cd /deployin/laravel/{target_dir} && nohup php artisan serve --host={host} --port={port} > /dev/null 2>&1 &'
                 )
             ]
 
