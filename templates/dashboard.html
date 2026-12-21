@@ -1,0 +1,1117 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - DeployIn{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Flash Messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, message in messages %}
+            <div class="mb-6 p-4 rounded-xl border
+                        {% if category == 'error' %}
+                            bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800
+                            text-red-700 dark:text-red-300
+                        {% else %}
+                            bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800
+                            text-green-700 dark:text-green-300
+                        {% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Ringkasan & Grafik -->
+<div class="bg-white dark:bg-gray-900 rounded-2xl shadow-soft dark:shadow-2xl
+            border border-gray-100 dark:border-gray-800 transition-colors mb-6">
+
+    <!-- Header -->
+    <div class="p-6 border-b border-gray-200 dark:border-gray-800
+                flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100">Ringkasan Deployment</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Pantau status aplikasi aktif serta proses deployment yang sedang berjalan atau gagal.
+            </p>
+        </div>
+        <a href="{{ url_for('deployment') }}"
+           class="bg-blue-600 hover:bg-blue-700 text-white font-semibold
+                  py-2.5 px-4 rounded-lg shadow transition
+                  flex items-center justify-center space-x-2">
+            <i data-lucide="rocket" class="w-4 h-4"></i>
+            <span>Deploy Baru</span>
+        </a>
+    </div>
+
+    <!-- Body: Diagram + Kartu Ringkasan -->
+    <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Diagram Doughnut -->
+        <div class="lg:col-span-5 flex flex-col items-center justify-center">
+            <div class="relative w-56 h-56">
+                <canvas id="statusChart"></canvas>
+                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                        Total
+                    </span>
+                    <span class="text-3xl font-extrabold text-gray-800 dark:text-gray-100">
+                        {{ summary.aktif + summary.running + summary.failed }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3 Kartu Ringkasan (klik untuk lompat ke section) -->
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <a href="#section-aktif"
+               class="group p-4 rounded-xl border border-green-100 dark:border-green-900/50
+                      bg-green-50/70 dark:bg-green-950/30 hover:border-green-400
+                      dark:hover:border-green-600 transition">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wide text-green-700 dark:text-green-300">
+                        Aktif
+                    </span>
+                    <i data-lucide="check-circle-2" class="w-5 h-5 text-green-600 dark:text-green-400"></i>
+                </div>
+                <p class="text-3xl font-extrabold text-gray-800 dark:text-gray-100">{{ summary.aktif }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">DeploymentTarget berjalan</p>
+            </a>
+
+            <a href="#section-running"
+               class="group p-4 rounded-xl border border-blue-100 dark:border-blue-900/50
+                      bg-blue-50/70 dark:bg-blue-950/30 hover:border-blue-400
+                      dark:hover:border-blue-600 transition">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                        Running
+                    </span>
+                    <i data-lucide="loader" class="w-5 h-5 text-blue-600 dark:text-blue-400"></i>
+                </div>
+                <p class="text-3xl font-extrabold text-gray-800 dark:text-gray-100">{{ summary.running }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Sedang diproses worker</p>
+            </a>
+
+            <a href="#section-failed"
+               class="group p-4 rounded-xl border border-red-100 dark:border-red-900/50
+                      bg-red-50/70 dark:bg-red-950/30 hover:border-red-400
+                      dark:hover:border-red-600 transition">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wide text-red-700 dark:text-red-300">
+                        Failed
+                    </span>
+                    <i data-lucide="x-circle" class="w-5 h-5 text-red-600 dark:text-red-400"></i>
+                </div>
+                <p class="text-3xl font-extrabold text-gray-800 dark:text-gray-100">{{ summary.failed }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Perlu pengecekan log</p>
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     1. STATUS AKTIF (DeploymentTarget - bentuk Grid Kartu)
+     ============================================================ -->
+<div id="section-aktif"
+     class="bg-white dark:bg-gray-900 rounded-2xl shadow-soft dark:shadow-2xl
+            border border-gray-100 dark:border-gray-800 transition-colors mb-6">
+
+    <div class="p-6 border-b border-gray-200 dark:border-gray-800
+                flex items-center justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                <i data-lucide="server" class="w-5 h-5 text-green-600 dark:text-green-400"></i>
+                <span>Aplikasi Aktif</span>
+            </h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Target aplikasi yang sedang aktif berjalan di VPS.
+            </p>
+        </div>
+        <span class="bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300
+                     py-1 px-3 rounded-full text-xs font-bold">
+            {{ targets|length }} Aktif
+        </span>
+    </div>
+
+    <div class="p-6">
+        {% if targets %}
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {% for target in targets %}
+            {% set commits = target.commits or [] %}
+            {% set total_commits = commits|length %}
+            {% set current_sha = commits[target.current_index] if total_commits > 0 and target.current_index < total_commits else none %}
+            {% set path_parts = target.application_path.strip('/').split('/') %}
+            {% set app_type = path_parts[1]|upper if path_parts|length >= 2 and path_parts[0]|lower == 'deployin' else (path_parts[0]|upper if path_parts else 'APP') %}
+
+            <div class="rounded-xl border border-gray-200 dark:border-gray-800
+                        bg-gray-50/60 dark:bg-gray-800/40 p-5 flex flex-col justify-between
+                        hover:border-green-400 dark:hover:border-green-600 transition-colors">
+
+                <div>
+                    <!-- Baris Atas: Nama + Badge Status -->
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-gray-800 dark:text-gray-100 truncate">
+                                {{ target.name_application }}
+                            </h3>
+                            <p class="text-xs font-mono text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                {{ target.application_path }}
+                            </p>
+                        </div>
+                        <span class="flex-shrink-0 inline-flex items-center gap-1
+                                     bg-green-100 dark:bg-green-900/40
+                                     text-green-800 dark:text-green-300
+                                     py-1 px-2.5 rounded-full text-xs font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                            Aktif
+                        </span>
+                    </div>
+
+                    <!-- Badge Jenis Aplikasi & Versi (berdasarkan current_index) -->
+                    <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                        <span class="inline-flex items-center gap-1
+                                     bg-indigo-100 dark:bg-indigo-900/40
+                                     text-indigo-800 dark:text-indigo-300
+                                     py-0.5 px-2 rounded-md text-[11px] font-bold">
+                            <i data-lucide="layers" class="w-3 h-3"></i>
+                            {{ app_type }}
+                        </span>
+                        <span class="inline-flex items-center gap-1
+                                     bg-gray-200 dark:bg-gray-700
+                                     text-gray-800 dark:text-gray-200
+                                     py-0.5 px-2 rounded-md text-[11px] font-bold font-mono">
+                            {% if total_commits > 0 %}
+                                v{{ target.current_index + 1 }}
+                            {% else %}
+                                v-
+                            {% endif %}
+                        </span>
+                    </div>
+
+                    <!-- Detail VPS & Endpoint -->
+                    <div class="space-y-1.5 text-xs text-gray-600 dark:text-gray-300">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="terminal" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"></i>
+                            <span class="font-mono truncate">{{ target.username_vps }}@{{ target.host_vps }}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="globe" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"></i>
+                            {% if target.domain %}
+                            <a href="http://{{ target.domain }}" target="_blank" rel="noopener"
+                               class="text-blue-600 dark:text-blue-400 hover:underline font-mono truncate">
+                                {{ target.domain }}
+                            </a>
+                            {% else %}
+                            <a href="http://{{ target.host_vps }}:{{ target.port }}" target="_blank" rel="noopener"
+                               class="text-blue-600 dark:text-blue-400 hover:underline font-mono truncate">
+                                {{ target.host_vps }}:{{ target.port }}
+                            </a>
+                            {% endif %}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="git-commit" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"></i>
+                            <span class="font-mono">
+                                {{ current_sha[:7] if current_sha else '-' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aksi: Update & Rollback -->
+                <div class="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700/60 space-y-2">
+                    <!-- Update Aplikasi (buka modal pilihan Update Versi / Env) -->
+                    <button type="button"
+                            data-target-id="{{ target.id }}"
+                            onclick="openUpdateModal(this.dataset.targetId)"
+                            class="w-full inline-flex items-center justify-center gap-1.5
+                                bg-blue-600 hover:bg-blue-700 text-white
+                                text-xs font-semibold py-2 px-3 rounded-lg transition">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Update Aplikasi</span>
+                    </button>
+
+                    <!-- Rollback ke Versi Tertentu -->
+                    {% if total_commits > 1 %}
+                    <div class="flex items-center gap-2">
+                        <select id="rollback-select-{{ target.id }}"
+                                class="flex-1 min-w-0 text-xs font-mono
+                                    border border-gray-300 dark:border-gray-700
+                                    bg-white dark:bg-gray-900
+                                    text-gray-800 dark:text-gray-200
+                                    rounded-lg px-2 py-1.5
+                                    focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            {% for sha in commits %}
+                            <option value="{{ loop.index0 }}"
+                                    data-label="v{{ loop.index }} · {{ sha[:7] }}"
+                                    {% if loop.index0 == target.current_index %}selected disabled{% endif %}>
+                                v{{ loop.index }} · {{ sha[:7] }}{% if loop.index0 == target.current_index %} (aktif){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <button type="button"
+                                data-target-id="{{ target.id }}"
+                                onclick="openRollbackModal(this.dataset.targetId)"
+                                class="flex-shrink-0 inline-flex items-center gap-1
+                                    bg-amber-500 hover:bg-amber-600 text-white
+                                    text-xs font-semibold py-1.5 px-3 rounded-lg transition">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span>Rollback</span>
+                        </button>
+                    </div>
+                    {% else %}
+                    <p class="text-[11px] text-center text-gray-400 dark:text-gray-500 italic py-0.5">
+                        Rollback tersedia setelah ada lebih dari 1 commit.
+                    </p>
+                    {% endif %}
+
+                    <!-- Footer Waktu -->
+                    <div class="pt-2 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
+                        <span>
+                            {% if target.last_updated_at %}
+                                Update: {{ target.last_updated_at.strftime('%d %b %Y, %H:%M') }}
+                            {% else %}
+                                Belum ada waktu update
+                            {% endif %}
+                        </span>
+                        <span class="font-semibold text-gray-600 dark:text-gray-300">
+                            {{ total_commits }} commit
+                        </span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="py-10 text-center text-gray-500 dark:text-gray-400 italic text-sm">
+            Belum ada aplikasi aktif yang terdaftar.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+
+<!-- ============================================================
+     2. STATUS RUNNING (DeploymentLog)
+     ============================================================ -->
+<div id="section-running"
+     class="bg-white dark:bg-gray-900 rounded-2xl shadow-soft dark:shadow-2xl
+            border border-gray-100 dark:border-gray-800 transition-colors mb-6">
+
+    <div class="p-6 border-b border-gray-200 dark:border-gray-800
+                flex items-center justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                <i data-lucide="loader" class="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin"></i>
+                <span>Deployment Running</span>
+            </h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Proses deployment yang sedang dikerjakan oleh worker.
+            </p>
+        </div>
+        <span class="bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300
+                     py-1 px-3 rounded-full text-xs font-bold">
+            {{ running_logs|length }} Running
+        </span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-300">
+                <tr>
+                    <th class="text-left py-3 px-6 font-semibold">Target / Path</th>
+                    <th class="text-left py-3 px-6 font-semibold">Aksi</th>
+                    <th class="text-left py-3 px-6 font-semibold">Progres</th>
+                    <th class="text-left py-3 px-6 font-semibold">Mulai</th>
+                    <th class="text-center py-3 px-6 font-semibold">Log</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                {% for log in running_logs %}
+                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
+                    <td class="py-3 px-6">
+                        <div class="font-medium text-gray-800 dark:text-gray-100 font-mono text-xs">
+                            {{ log.application_path }}
+                        </div>
+                        <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            {{ log.username_vps }}@{{ log.host_vps }}
+                            · {{ log.domain if log.domain else ('port ' ~ log.port) }}
+                        </div>
+                    </td>
+                    <td class="py-3 px-6">
+                        <span class="bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300
+                                     py-1 px-2.5 rounded-full text-xs font-bold uppercase">
+                            {{ log.action }}
+                        </span>
+                    </td>
+                    <td class="py-3 px-6 text-xs text-gray-600 dark:text-gray-300 max-w-xs truncate">
+                        {{ log.message or 'Memulai proses...' }}
+                    </td>
+                    <td class="py-3 px-6 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                        {{ log.started_at.strftime('%d %b %Y, %H:%M') }}
+                    </td>
+                    <td class="py-3 px-6 text-center whitespace-nowrap">
+                        <button type="button" data-log-id="{{ log.id }}" onclick="showLog(this.dataset.logId)" class="inline-flex items-center space-x-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 font-semibold px-2.5 py-1 rounded transition whitespace-nowrap">
+                            <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+                            <span class="whitespace-nowrap">Lihat Log</span>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="py-10 text-center text-gray-500 dark:text-gray-400 italic">
+                        Tidak ada deployment yang sedang berjalan.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+
+<!-- ============================================================
+     3. STATUS FAILED (DeploymentLog)
+     ============================================================ -->
+<div id="section-failed"
+     class="bg-white dark:bg-gray-900 rounded-2xl shadow-soft dark:shadow-2xl
+            border border-gray-100 dark:border-gray-800 transition-colors">
+
+    <div class="p-6 border-b border-gray-200 dark:border-gray-800
+                flex items-center justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 dark:text-red-400"></i>
+                <span>Deployment Failed</span>
+            </h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Riwayat deployment yang gagal beserta detail error-nya.
+            </p>
+        </div>
+        <span class="bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300
+                     py-1 px-3 rounded-full text-xs font-bold">
+            {{ failed_logs|length }} Failed
+        </span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-gray-50 dark:bg-gray-800/60 text-gray-600 dark:text-gray-300">
+                <tr>
+                    <th class="text-left py-3 px-6 font-semibold">Target / Path</th>
+                    <th class="text-left py-3 px-6 font-semibold">Aksi</th>
+                    <th class="text-left py-3 px-6 font-semibold">Error</th>
+                    <th class="text-left py-3 px-6 font-semibold">Waktu</th>
+                    <th class="text-center py-3 px-6 font-semibold">Log</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-gray-800">
+                {% for log in failed_logs %}
+                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
+                    <td class="py-3 px-6">
+                        <div class="font-medium text-gray-800 dark:text-gray-100 font-mono text-xs">
+                            {{ log.application_path }}
+                        </div>
+                        <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            {{ log.username_vps }}@{{ log.host_vps }}
+                            · {{ log.domain if log.domain else ('port ' ~ log.port) }}
+                        </div>
+                    </td>
+                    <td class="py-3 px-6">
+                        <span class="bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300
+                                     py-1 px-2.5 rounded-full text-xs font-bold uppercase">
+                            {{ log.action }}
+                        </span>
+                    </td>
+                    <td class="py-3 px-6 max-w-xs">
+                        <div class="text-xs font-bold text-red-700 dark:text-red-400">
+                            {{ log.error_type or 'Error' }}
+                            {% if log.exit_code is not none %}(exit {{ log.exit_code }}){% endif %}
+                        </div>
+                        <div class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                            {{ log.error_msg or log.message or '-' }}
+                        </div>
+                    </td>
+                    <td class="py-3 px-6 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                        {{ (log.finished_at or log.started_at).strftime('%d %b %Y, %H:%M') }}
+                    </td>
+                    <td class="py-3 px-6 text-center">
+                        <button type="button"
+                                data-log-id="{{ log.id }}"
+                                onclick="showLog(this.dataset.logId)"
+                                class="inline-flex items-center space-x-1
+                                       text-red-600 dark:text-red-400
+                                       hover:text-red-800 dark:hover:text-red-300
+                                       hover:bg-red-50 dark:hover:bg-red-900/30
+                                       font-semibold px-2.5 py-1 rounded transition">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            <span>Lihat Log</span>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="py-10 text-center text-gray-500 dark:text-gray-400 italic">
+                        Tidak ada deployment yang gagal.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div id="logModal"
+     class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 z-50
+            hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl
+                max-w-4xl w-full max-h-[92vh] flex flex-col
+                border border-gray-100 dark:border-gray-800 transition-colors">
+
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800
+                    flex justify-between items-start gap-4 flex-shrink-0">
+            <div class="min-w-0">
+                <h3 id="logTitle"
+                    class="text-lg font-bold text-gray-800 dark:text-gray-100 font-mono truncate">
+                </h3>
+                <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                    <span id="logStatus" class="inline-block font-bold py-0.5 px-2.5 rounded-full uppercase"></span>
+                    <span id="logAction"
+                          class="inline-block bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200
+                                 font-bold py-0.5 px-2.5 rounded-full uppercase"></span>
+                    <span id="logId" class="font-mono text-gray-400 dark:text-gray-500"></span>
+                </div>
+            </div>
+            <button type="button" onclick="closeLogModal()"
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200
+                           text-2xl leading-none flex-shrink-0">
+                &times;
+            </button>
+        </div>
+
+        <!-- Body (Read-only) -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-5">
+
+            <!-- Kotak Error (tampil jika ada error_type / error_msg) -->
+            <div id="logErrorBox"
+                 class="hidden rounded-xl border border-red-200 dark:border-red-800
+                        bg-red-50 dark:bg-red-900/30 p-4">
+                <p id="logErrorType" class="text-xs font-bold text-red-700 dark:text-red-300 mb-1"></p>
+                <pre id="logErrorMsg"
+                     class="text-xs font-mono text-red-700 dark:text-red-300 whitespace-pre-wrap break-words"></pre>
+            </div>
+
+            <!-- Metadata Grid (Read-only) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Host VPS</p>
+                    <p id="logHost" class="font-mono text-gray-800 dark:text-gray-100 break-all"></p>
+                </div>
+
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Domain / Port</p>
+                    <p id="logEndpoint" class="font-mono text-gray-800 dark:text-gray-100 break-all"></p>
+                </div>
+
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Exit Code</p>
+                    <p id="logExitCode" class="font-mono text-gray-800 dark:text-gray-100"></p>
+                </div>
+
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50 sm:col-span-2 lg:col-span-2">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Repo GitHub</p>
+                    <p id="logRepo" class="font-mono text-gray-800 dark:text-gray-100 break-all"></p>
+                </div>
+
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Application Path</p>
+                    <p id="logPath" class="font-mono text-gray-800 dark:text-gray-100 break-all"></p>
+                </div>
+
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Waktu Mulai</p>
+                    <p id="logStarted" class="font-mono text-gray-800 dark:text-gray-100"></p>
+                </div>
+
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Waktu Selesai</p>
+                    <p id="logFinished" class="font-mono text-gray-800 dark:text-gray-100"></p>
+                </div>
+
+                <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50 dark:bg-gray-800/50">
+                    <p class="text-gray-500 dark:text-gray-400 font-semibold mb-1">Env Keys</p>
+                    <p id="logEnvKeys" class="font-mono text-gray-800 dark:text-gray-100 break-words"></p>
+                </div>
+            </div>
+
+            <!-- Pesan Terakhir -->
+            <div>
+                <label class="block text-sm font-semibold mb-1.5 text-gray-800 dark:text-gray-200">
+                    Pesan / Ringkasan
+                </label>
+                <div id="logMessage"
+                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
+                            bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                            px-3.5 py-2.5 text-xs"></div>
+            </div>
+
+            <!-- Command yang Dijalankan -->
+            <div>
+                <label class="block text-sm font-semibold mb-1.5 text-gray-800 dark:text-gray-200">
+                    Command Deployment
+                </label>
+                <pre id="logCommand"
+                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
+                            bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                            p-3.5 font-mono text-xs whitespace-pre-wrap break-words"></pre>
+            </div>
+
+            <!-- Output Log (stdout) -->
+            <div>
+                <label class="block text-sm font-semibold mb-1.5 text-gray-800 dark:text-gray-200">
+                    Output Log (stdout)
+                </label>
+                <pre id="logStdout"
+                     class="w-full min-h-[12rem] max-h-96 overflow-y-auto
+                            rounded-xl border border-gray-200 dark:border-gray-700
+                            bg-gray-950 text-gray-100 p-4 font-mono text-xs
+                            whitespace-pre-wrap break-words"></pre>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-800
+                    bg-gray-50 dark:bg-gray-800/50 flex justify-end flex-shrink-0">
+            <button type="button" onclick="closeLogModal()"
+                    class="px-5 py-2 text-sm font-semibold rounded-lg
+                           bg-gray-200 dark:bg-gray-700
+                           hover:bg-gray-300 dark:hover:bg-gray-600
+                           text-gray-800 dark:text-gray-100 transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="updateModal"
+     class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 z-50
+            hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl
+                max-w-xl w-full max-h-[92vh] flex flex-col
+                border border-gray-100 dark:border-gray-800 transition-colors">
+
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800
+                    flex justify-between items-start gap-4 flex-shrink-0">
+            <div class="min-w-0">
+                <h3 class="text-lg font-bold text-gray-800 dark:text-gray-100">
+                    Update Aplikasi
+                </h3>
+                <p id="updateTargetName"
+                   class="text-xs font-mono text-gray-500 dark:text-gray-400 truncate mt-0.5"></p>
+            </div>
+            <button type="button" onclick="closeUpdateModal()"
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200
+                           text-2xl leading-none flex-shrink-0">
+                &times;
+            </button>
+        </div>
+
+        <!-- Body -->
+        <div class="flex-1 overflow-y-auto p-6">
+            <form id="updateTargetForm" action="" method="POST" class="space-y-5">
+
+                <!-- Pilihan Mode Update -->
+                <div>
+                    <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+                        Pilih Jenis Update
+                    </label>
+                    <input type="hidden" id="updateMode" name="update_mode" value="version">
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="btnModeVersion"
+                                onclick="setUpdateMode('version')"
+                                class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl
+                                       border text-xs font-bold transition">
+                            <i data-lucide="git-branch" class="w-4 h-4"></i>
+                            <span>Update Versi</span>
+                        </button>
+                        <button type="button" id="btnModeEnv"
+                                onclick="setUpdateMode('env')"
+                                class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl
+                                       border text-xs font-bold transition">
+                            <i data-lucide="key-round" class="w-4 h-4"></i>
+                            <span>Update Env</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kredensial VPS (layout 2x2, password wajib diisi ulang) -->
+                <div class="space-y-3 p-4 rounded-xl border border-gray-200 dark:border-gray-800
+                            bg-gray-50/70 dark:bg-gray-800/40">
+                    <p class="text-xs font-bold uppercase tracking-wide text-gray-600 dark:text-gray-300">
+                        Koneksi VPS
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="updateVpsHost"
+                                   class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                                Host / IP VPS
+                            </label>
+                            <input type="text" id="updateVpsHost" name="host_vps" required
+                                   class="w-full text-xs font-mono border border-gray-300 dark:border-gray-700
+                                          bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                          px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div>
+                            <label for="updateVpsPassword"
+                                   class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                                Password VPS <span class="text-red-500">*</span>
+                            </label>
+                            <input type="password" id="updateVpsPassword" name="password_vps"
+                                   placeholder="Wajib diisi ulang" required
+                                   class="w-full text-xs border border-gray-300 dark:border-gray-700
+                                          bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                          placeholder-gray-400 dark:placeholder-gray-500
+                                          px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div>
+                            <label for="updateVpsUsername"
+                                   class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                                Username VPS
+                            </label>
+                            <input type="text" id="updateVpsUsername" name="username_vps" required
+                                   class="w-full text-xs font-mono border border-gray-300 dark:border-gray-700
+                                          bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                          px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div>
+                            <label for="updateVpsPort"
+                                   class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                                Port SSH VPS
+                            </label>
+                            <input type="number" id="updateVpsPort" name="port_vps" value="22" min="1" max="65535" required
+                                   class="w-full text-xs font-mono border border-gray-300 dark:border-gray-700
+                                          bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                          px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Environment Variables -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="updateEnvContent"
+                               class="block text-sm font-semibold text-gray-700 dark:text-gray-300">
+                            Environment Variables (.env)
+                        </label>
+                        <span id="updateEnvBadge"
+                              class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+                    </div>
+                    <p id="updateEnvKeysHint"
+                       class="text-[11px] font-mono text-gray-500 dark:text-gray-400 mb-2"></p>
+                    <textarea id="updateEnvContent" name="env_content" rows="5"
+                              placeholder="KEY_BARU=value&#10;API_KEY=..."
+                              class="w-full rounded-xl border border-gray-300 dark:border-gray-700
+                                     bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100
+                                     placeholder-gray-400 dark:placeholder-gray-500
+                                     p-3 font-mono text-xs
+                                     focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    <p id="updateEnvHelp" class="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5"></p>
+                </div>
+
+            </form>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-800
+                    bg-gray-50 dark:bg-gray-800/50 flex justify-end space-x-2 flex-shrink-0">
+            <button type="button" onclick="closeUpdateModal()"
+                    class="px-4 py-2 text-sm font-semibold rounded-lg
+                           text-gray-600 dark:text-gray-300
+                           hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+                Batal
+            </button>
+            <button type="submit" form="updateTargetForm" id="btnSubmitUpdate"
+                    class="px-5 py-2 text-sm font-semibold rounded-lg
+                           bg-blue-600 hover:bg-blue-700 text-white shadow transition">
+                Jalankan Update
+            </button>
+        </div>
+    </div>
+</div>
+<div id="rollbackModal"
+     class="fixed inset-0 bg-gray-900/60 dark:bg-black/70 z-50
+            hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl
+                max-w-lg w-full flex flex-col
+                border border-gray-100 dark:border-gray-800 transition-colors">
+
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800
+                    flex justify-between items-start gap-4">
+            <div class="min-w-0">
+                <h3 class="text-lg font-bold text-gray-800 dark:text-gray-100">
+                    Konfirmasi Rollback
+                </h3>
+                <p id="rollbackTargetInfo"
+                   class="text-xs font-mono text-gray-500 dark:text-gray-400 truncate mt-0.5"></p>
+            </div>
+            <button type="button" onclick="closeRollbackModal()"
+                    class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-2xl leading-none">
+                &times;
+            </button>
+        </div>
+
+        <form id="rollbackTargetForm" action="" method="POST" class="p-6 space-y-4">
+            <input type="hidden" id="rollbackCommitIndex" name="commit_index" value="">
+
+            <div class="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60
+                        bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-300">
+                Aplikasi akan di-checkout ke <span id="rollbackVersionLabel" class="font-bold font-mono"></span>
+                lalu service akan di-restart.
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                        Host / IP VPS
+                    </label>
+                    <input type="text" id="rollbackVpsHost" name="host_vps" required
+                           class="w-full text-xs font-mono border border-gray-300 dark:border-gray-700
+                                  bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                  px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                        Password VPS <span class="text-red-500">*</span>
+                    </label>
+                    <input type="password" id="rollbackVpsPassword" name="password_vps"
+                           placeholder="Wajib diisi ulang" required
+                           class="w-full text-xs border border-gray-300 dark:border-gray-700
+                                  bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                  px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                        Username VPS
+                    </label>
+                    <input type="text" id="rollbackVpsUsername" name="username_vps" required
+                           class="w-full text-xs font-mono border border-gray-300 dark:border-gray-700
+                                  bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                  px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1 text-gray-700 dark:text-gray-300">
+                        Port SSH VPS
+                    </label>
+                    <input type="number" id="rollbackVpsPort" name="port_vps" value="22" min="1" max="65535" required
+                           class="w-full text-xs font-mono border border-gray-300 dark:border-gray-700
+                                  bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100
+                                  px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+            </div>
+
+            <div class="pt-2 flex justify-end space-x-2">
+                <button type="button" onclick="closeRollbackModal()"
+                        class="px-4 py-2 text-sm font-semibold rounded-lg
+                               text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+                    Batal
+                </button>
+                <button type="submit"
+                        class="px-5 py-2 text-sm font-semibold rounded-lg
+                               bg-amber-500 hover:bg-amber-600 text-white shadow transition">
+                    Jalankan Rollback
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script>
+    const SUMMARY_DATA = {
+        aktif:   {{ summary.aktif|tojson }},
+        running: {{ summary.running|tojson }},
+        failed:  {{ summary.failed|tojson }}
+    };
+
+    const isDark = () => document.documentElement.classList.contains('dark');
+
+    let statusChart = null;
+    function renderStatusChart() {
+        const ctx = document.getElementById('statusChart');
+        if (!ctx) return;
+
+        const total = SUMMARY_DATA.aktif + SUMMARY_DATA.running + SUMMARY_DATA.failed;
+        const chartData = total > 0
+            ? [SUMMARY_DATA.aktif, SUMMARY_DATA.running, SUMMARY_DATA.failed]
+            : [1];
+        const chartColors = total > 0
+            ? ['#22c55e', '#3b82f6', '#ef4444']
+            : [isDark() ? '#374151' : '#e5e7eb'];
+
+        if (statusChart) statusChart.destroy();
+        statusChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: total > 0 ? ['Aktif', 'Running', 'Failed'] : ['Belum ada data'],
+                datasets: [{
+                    data: chartData,
+                    backgroundColor: chartColors,
+                    borderWidth: 2,
+                    borderColor: isDark() ? '#111827' : '#ffffff',
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: total > 0 }
+                }
+            }
+        });
+    }
+
+    renderStatusChart();
+
+    // Gabungkan running_logs + failed_logs dengan aman via tojson
+    const DEPLOY_LOGS = {
+        {% for log in (running_logs + failed_logs) %}
+        {{ log.id|tojson }}: {
+            id:          {{ log.id|tojson }},
+            path:        {{ log.application_path|tojson }},
+            host:        {{ (log.username_vps ~ '@' ~ log.host_vps)|tojson }},
+            domain:      {{ (log.domain or '')|tojson }},
+            port:        {{ log.port|tojson }},
+            repo:        {{ (log.repo_github or '')|tojson }},
+            env_keys:    {{ (log.env_keys or '')|tojson }},
+            status:      {{ log.status|tojson }},
+            action:      {{ log.action|tojson }},
+            message:     {{ (log.message or '')|tojson }},
+            command:     {{ (log.command or '')|tojson }},
+            stdout:      {{ (log.stdout or '')|tojson }},
+            error_type:  {{ (log.error_type or '')|tojson }},
+            error_msg:   {{ (log.error_msg or '')|tojson }},
+            exit_code:   {{ log.exit_code|tojson }},
+            started_at:  {{ log.started_at.strftime('%d %b %Y, %H:%M:%S UTC')|tojson }},
+            finished_at: {{ (log.finished_at.strftime('%d %b %Y, %H:%M:%S UTC') if log.finished_at else '-')|tojson }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    const logModal = document.getElementById('logModal');
+
+    function formatEnvKeys(raw) {
+        if (!raw) return '-';
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed.join(', ');
+            }
+            return '-';
+        } catch {
+            return raw;
+        }
+    }
+
+    function showLog(id) {
+        const log = DEPLOY_LOGS[id];
+        if (!log) return;
+
+        document.getElementById('logTitle').innerText    = log.path;
+        document.getElementById('logAction').innerText   = log.action;
+        document.getElementById('logId').innerText       = `ID: ${log.id}`;
+        document.getElementById('logHost').innerText     = log.host;
+        document.getElementById('logEndpoint').innerText = log.domain ? `Domain: ${log.domain}` : (log.port !== null ? `Port: ${log.port}` : '-');
+        document.getElementById('logExitCode').innerText = log.exit_code !== null ? String(log.exit_code) : '-';
+        document.getElementById('logRepo').innerText     = log.repo || '-';
+        document.getElementById('logPath').innerText     = log.path || '-';
+        document.getElementById('logStarted').innerText  = log.started_at || '-';
+        document.getElementById('logFinished').innerText = log.finished_at || '-';
+        document.getElementById('logEnvKeys').innerText  = formatEnvKeys(log.env_keys);
+        document.getElementById('logMessage').innerText  = log.message || '-';
+        document.getElementById('logCommand').innerText  = log.command || '-';
+        document.getElementById('logStdout').innerText   = log.stdout || 'Belum ada output log.';
+
+        const statusEl = document.getElementById('logStatus');
+        if (log.status === 'running') {
+            statusEl.className = 'inline-block bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 font-bold py-0.5 px-2.5 rounded-full uppercase';
+            statusEl.innerText = 'Running';
+        } else {
+            statusEl.className = 'inline-block bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 font-bold py-0.5 px-2.5 rounded-full uppercase';
+            statusEl.innerText = 'Failed';
+        }
+
+        const errorBox = document.getElementById('logErrorBox');
+        if (log.error_type || log.error_msg) {
+            const exitText = log.exit_code !== null ? ` (exit ${log.exit_code})` : '';
+            document.getElementById('logErrorType').innerText = (log.error_type || 'Error') + exitText;
+            document.getElementById('logErrorMsg').innerText  = log.error_msg || '-';
+            errorBox.classList.remove('hidden');
+        } else {
+            errorBox.classList.add('hidden');
+        }
+
+        logModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeLogModal() {
+        logModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    logModal.addEventListener('click', (e) => {
+        if (e.target === logModal) closeLogModal();
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeLogModal();
+    });
+
+    const DEPLOY_TARGETS = {
+        {% for target in targets %}
+        {{ target.id|tojson }}: {
+            id:       {{ target.id|tojson }},
+            name:     {{ target.name_application|tojson }},
+            host:     {{ target.host_vps|tojson }},
+            username: {{ target.username_vps|tojson }},
+            env_keys: {{ (target.env_keys or '')|tojson }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    };
+
+    const updateModal = document.getElementById('updateModal');
+
+    function setUpdateMode(mode) {
+        document.getElementById('updateMode').value = mode;
+
+        const btnVersion = document.getElementById('btnModeVersion');
+        const btnEnv     = document.getElementById('btnModeEnv');
+        const envInput   = document.getElementById('updateEnvContent');
+        const envBadge   = document.getElementById('updateEnvBadge');
+        const envHelp    = document.getElementById('updateEnvHelp');
+        const btnSubmit  = document.getElementById('btnSubmitUpdate');
+
+        const activeCls   = 'border-blue-600 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300';
+        const inactiveCls = 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700';
+
+        if (mode === 'version') {
+            btnVersion.className = `flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition ${activeCls}`;
+            btnEnv.className     = `flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition ${inactiveCls}`;
+            envInput.required    = false;
+            envBadge.className   = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300';
+            envBadge.innerText   = 'Opsional';
+            envHelp.innerText    = 'Isi hanya jika versi terbaru membutuhkan tambahan / perubahan variabel .env.';
+            btnSubmit.innerText  = 'Update Versi';
+        } else {
+            btnEnv.className     = `flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition ${activeCls}`;
+            btnVersion.className = `flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-bold transition ${inactiveCls}`;
+            envInput.required    = true;
+            envBadge.className   = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300';
+            envBadge.innerText   = 'Wajib';
+            envHelp.innerText    = 'Masukkan pasangan KEY=VALUE yang akan ditulis/diperbarui pada file .env di VPS.';
+            btnSubmit.innerText  = 'Update Env';
+        }
+    }
+
+    function openUpdateModal(id) {
+        const target = DEPLOY_TARGETS[id];
+        if (!target) return;
+
+        document.getElementById('updateTargetForm').action   = '/update-target/' + id;
+        document.getElementById('updateTargetName').innerText = target.name;
+        document.getElementById('updateVpsHost').value       = target.host;
+        document.getElementById('updateVpsUsername').value   = target.username;
+        document.getElementById('updateVpsPort').value       = 22;
+        document.getElementById('updateVpsPassword').value   = '';
+        document.getElementById('updateEnvContent').value    = '';
+
+        const keysText = formatEnvKeys(target.env_keys);
+        document.getElementById('updateEnvKeysHint').innerText =
+            keysText !== '-' ? `Env terdaftar saat ini: ${keysText}` : 'Belum ada env key terdaftar.';
+
+        setUpdateMode('version');
+        updateModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function closeUpdateModal() {
+        updateModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    updateModal.addEventListener('click', (e) => {
+        if (e.target === updateModal) closeUpdateModal();
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeUpdateModal();
+            closeLogModal();
+            closeRollbackModal();
+        }
+    });
+
+    const rollbackModal = document.getElementById('rollbackModal');
+
+    function openRollbackModal(id) {
+        const target = DEPLOY_TARGETS[id];
+        const select = document.getElementById('rollback-select-' + id);
+        if (!target || !select) return;
+
+        const selectedOpt = select.options[select.selectedIndex];
+        if (!selectedOpt || selectedOpt.disabled) {
+            alert('Pilih versi commit lain yang ingin di-rollback.');
+            return;
+        }
+
+        document.getElementById('rollbackTargetForm').action     = '/rollback-target/' + id;
+        document.getElementById('rollbackCommitIndex').value     = selectedOpt.value;
+        document.getElementById('rollbackTargetInfo').innerText  = target.name;
+        document.getElementById('rollbackVersionLabel').innerText = selectedOpt.dataset.label || selectedOpt.text;
+        document.getElementById('rollbackVpsHost').value         = target.host;
+        document.getElementById('rollbackVpsUsername').value     = target.username;
+        document.getElementById('rollbackVpsPort').value         = 22;
+        document.getElementById('rollbackVpsPassword').value     = '';
+
+        rollbackModal.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeRollbackModal() {
+        rollbackModal.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    rollbackModal.addEventListener('click', (e) => {
+        if (e.target === rollbackModal) closeRollbackModal();
+    });
+
+    // Di listener keydown Escape yang sudah ada, tambahkan closeRollbackModal();
+
+    // Otomatis update warna border diagram saat toggle dark mode berubah
+    const themeObserver = new MutationObserver(() => renderStatusChart());
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    if (window.lucide) lucide.createIcons();
+</script>
+{% endblock %}

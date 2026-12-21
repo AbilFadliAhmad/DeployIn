@@ -59,7 +59,7 @@
                 {% for t in templates %}
                 <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
                     <td class="py-3 px-6 font-medium text-gray-800 dark:text-gray-100">
-                        {{ t.nama_teknologi }}
+                        {{ t.technology }}
                     </td>
                     <td class="py-3 px-6">
                         {% if t.is_global %}
@@ -175,82 +175,37 @@
             <form id="templateForm" action="/manage-templates" method="POST" class="space-y-5">
 
                 <div>
-                    <label class="block text-sm font-semibold mb-1.5
-                                  text-gray-700 dark:text-gray-300">
+                    <label class="block text-sm font-semibold mb-1.5 text-gray-700 dark:text-gray-300">
                         Nama Teknologi
                     </label>
-                    <input type="text" id="nama_teknologi" name="nama_teknologi"
-                           placeholder="Cth: Laravel + Docker"
-                           class="w-full border border-gray-300 dark:border-gray-700
-                                  bg-white dark:bg-gray-800
-                                  text-gray-800 dark:text-gray-100
-                                  placeholder-gray-400 dark:placeholder-gray-500
-                                  px-3 py-2 rounded-lg
-                                  focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                           required>
+                    <input type="text" id="technology" name="technology"
+                        placeholder="Cth: Python Flask (Gunicorn)"
+                        class="w-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 px-3 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                        required>
                 </div>
 
+                <!-- Default Command -->
                 <div>
-                    <label class="block text-sm font-semibold mb-1
-                                  text-gray-800 dark:text-gray-200">
-                        🛠 Setup Script
+                    <label class="block text-sm font-semibold mb-1 text-gray-800 dark:text-gray-200">
+                        🛠 Default Command
                     </label>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                        Script yang dijalankan sekali saat proses deployment
-                        (clone repository, install dependency, migrate database, dll).
-                    </p>
-                    <textarea id="perintah_default" name="perintah_default" rows="6"
-                              onclick="setActiveTextarea(this)"
-                              placeholder="git clone {github_link} {target_dir} && cd {target_dir} && pip install -r requirements.txt"
-                              class="w-full rounded-xl border border-gray-300 dark:border-gray-700
-                                     bg-gray-50 dark:bg-gray-800
-                                     text-gray-800 dark:text-gray-100
-                                     placeholder-gray-400 dark:placeholder-gray-500
-                                     p-3 font-mono text-sm shadow-sm
-                                     focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                              required></textarea>
+                    <textarea id="default_command" name="default_command" rows="6"
+                            onclick="setActiveTextarea(this)"
+                            placeholder="mkdir -p {application_path} && git clone {github_link} {application_path}"
+                            class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 p-3 font-mono text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                            required></textarea>
                 </div>
 
+                <!-- Default Path -->
                 <div>
-                    <label class="block text-sm font-semibold mb-1
-                                  text-gray-800 dark:text-gray-200">
-                        🚀 Startup Command
+                    <label class="block text-sm font-semibold mb-1 text-gray-800 dark:text-gray-200">
+                        📁 Default Application Path
                     </label>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                        Digunakan hanya untuk memastikan aplikasi berhasil berjalan.
-                        DeployIn akan melakukan health check sebelum menjalankan Production Command.
-                    </p>
-                    <textarea id="startup_command" name="startup_command" rows="4"
-                              onclick="setActiveTextarea(this)"
-                              placeholder="gunicorn --bind {host}:{port} app:app"
-                              class="w-full rounded-xl border border-gray-300 dark:border-gray-700
-                                     bg-gray-50 dark:bg-gray-800
-                                     text-gray-800 dark:text-gray-100
-                                     placeholder-gray-400 dark:placeholder-gray-500
-                                     p-3 font-mono text-sm shadow-sm
-                                     focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                              required></textarea>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-semibold mb-1
-                                  text-gray-800 dark:text-gray-200">
-                        ⚡ Production Command
-                    </label>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                        Perintah yang dijalankan setelah Startup Command berhasil.
-                        Biasanya berupa daemon, supervisor, pm2, atau systemd.
-                    </p>
-                    <textarea id="production_command" name="production_command" rows="4"
-                              onclick="setActiveTextarea(this)"
-                              placeholder="gunicorn --bind {host}:{port} --daemon app:app"
-                              class="w-full rounded-xl border border-gray-300 dark:border-gray-700
-                                     bg-gray-50 dark:bg-gray-800
-                                     text-gray-800 dark:text-gray-100
-                                     placeholder-gray-400 dark:placeholder-gray-500
-                                     p-3 font-mono text-sm shadow-sm
-                                     focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                              required></textarea>
+                    <input type="text" id="default_application_path" name="default_application_path"
+                        onclick="setActiveTextarea(this)"
+                        placeholder="/deployin/flask/{target_dir}"
+                        class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 p-3 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                        required>
                 </div>
 
                 <!-- Variabel Otomatis -->
@@ -265,13 +220,21 @@
                         ke textarea yang sedang aktif.
                     </p>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="insertTag('{target_dir}')"
+                        <button type="button" onclick="insertTag('{name_application}')"
                                 class="rounded-lg border border-blue-200 dark:border-blue-800
                                        bg-white dark:bg-gray-800
                                        px-3 py-2 text-xs font-semibold
                                        text-blue-700 dark:text-blue-300
                                        transition hover:bg-blue-100 dark:hover:bg-blue-900/40">
-                            {target_dir}
+                            {name_application}
+                        </button>
+                        <button type="button" onclick="insertTag('{application_path}')"
+                                class="rounded-lg border border-blue-200 dark:border-blue-800
+                                       bg-white dark:bg-gray-800
+                                       px-3 py-2 text-xs font-semibold
+                                       text-blue-700 dark:text-blue-300
+                                       transition hover:bg-blue-100 dark:hover:bg-blue-900/40">
+                            {application_path}
                         </button>
                         <button type="button" onclick="insertTag('{github_link}')"
                                 class="rounded-lg border border-blue-200 dark:border-blue-800
@@ -373,43 +336,20 @@
 
         <div class="flex-1 overflow-y-auto p-6 space-y-4">
 
-            <div>
-                <label class="block text-sm font-semibold mb-1
-                              text-gray-800 dark:text-gray-200">
-                    🛠 Setup Script
+             <div>
+                <label class="block text-sm font-semibold mb-1 text-gray-800 dark:text-gray-200">
+                    🛠 Default Command
                 </label>
-                <pre id="detailPerintah"
-                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
-                            bg-gray-50 dark:bg-gray-800
-                            text-gray-800 dark:text-gray-100
-                            p-3 font-mono text-sm
-                            whitespace-pre-wrap break-words"></pre>
+                <pre id="detailCommand"
+                    class="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 p-3 font-mono text-sm whitespace-pre-wrap break-words"></pre>
             </div>
 
             <div>
-                <label class="block text-sm font-semibold mb-1
-                              text-gray-800 dark:text-gray-200">
-                    🚀 Startup Command
+                <label class="block text-sm font-semibold mb-1 text-gray-800 dark:text-gray-200">
+                    📁 Default Application Path
                 </label>
-                <pre id="detailStartup"
-                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
-                            bg-gray-50 dark:bg-gray-800
-                            text-gray-800 dark:text-gray-100
-                            p-3 font-mono text-sm
-                            whitespace-pre-wrap break-words"></pre>
-            </div>
-
-            <div>
-                <label class="block text-sm font-semibold mb-1
-                              text-gray-800 dark:text-gray-200">
-                    ⚡ Production Command
-                </label>
-                <pre id="detailProduction"
-                     class="w-full rounded-xl border border-gray-200 dark:border-gray-700
-                            bg-gray-50 dark:bg-gray-800
-                            text-gray-800 dark:text-gray-100
-                            p-3 font-mono text-sm
-                            whitespace-pre-wrap break-words"></pre>
+                <pre id="detailAppPath"
+                    class="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 p-3 font-mono text-sm whitespace-pre-wrap break-words"></pre>
             </div>
 
         </div>
@@ -438,12 +378,11 @@
     const TEMPLATES = {
         {% for t in templates %}
         {{ t.id|tojson }}: {
-            id:         {{ t.id|tojson }},
-            nama:       {{ t.nama_teknologi|tojson }},
-            perintah:   {{ t.perintah_default|tojson }},
-            startup:    {{ t.startup_command|tojson }},
-            production: {{ t.production_command|tojson }},
-            is_global:  {{ 'true' if t.is_global else 'false' }}
+            id:                       {{ t.id|tojson }},
+            technology:               {{ t.technology|tojson }},
+            default_command:          {{ t.default_command|tojson }},
+            default_application_path: {{ t.default_application_path|tojson }},
+            is_global:                {{ 'true' if t.is_global else 'false' }}
         }{% if not loop.last %},{% endif %}
         {% endfor %}
     };
@@ -486,10 +425,9 @@
         btnSubmit.innerText   = 'Simpan Template';
         formEl.action         = '/manage-templates';
 
-        document.getElementById('nama_teknologi').value      = '';
-        document.getElementById('perintah_default').value    = '';
-        document.getElementById('startup_command').value     = '';
-        document.getElementById('production_command').value  = '';
+        document.getElementById('technology').value               = '';
+        document.getElementById('default_application_path').value = '';
+        document.getElementById('default_command').value          = '';
         if (checkbox) checkbox.checked = false;
         activeTextarea = null;
 
@@ -511,10 +449,9 @@
         btnSubmit.innerText = 'Update Template';
         formEl.action       = '/edit-template/' + id;
 
-        document.getElementById('nama_teknologi').value      = t.nama;
-        document.getElementById('perintah_default').value    = t.perintah;
-        document.getElementById('startup_command').value     = t.startup;
-        document.getElementById('production_command').value  = t.production;
+        document.getElementById('technology').value               = t.technology;
+        document.getElementById('default_application_path').value = t.default_application_path;
+        document.getElementById('default_command').value          = t.default_command;
         if (checkbox) checkbox.checked = t.is_global;
 
         activeTextarea = null;
@@ -532,10 +469,9 @@
         const t = TEMPLATES[id];
         if (!t) return;
 
-        document.getElementById('detailTitle').innerText      = t.nama;
-        document.getElementById('detailPerintah').innerText   = t.perintah;
-        document.getElementById('detailStartup').innerText    = t.startup;
-        document.getElementById('detailProduction').innerText = t.production;
+        document.getElementById('detailTitle').innerText   = t.technology;
+        document.getElementById('detailAppPath').innerText = t.default_application_path;
+        document.getElementById('detailCommand').innerText = t.default_command;
 
         const statusEl = document.getElementById('detailStatus');
         if (t.is_global) {
