@@ -5,11 +5,9 @@ import bcrypt
 import paramiko
 from models import app, db, User, Template, DeploymentLog, DeploymentTarget, Feedback
 import json
-from sqlalchemy import func, or_
+from sqlalchemy import or_
 from werkzeug.security import generate_password_hash
 import subprocess
-# import socket
-# import tempfile
 import json
 import shlex
 import os
@@ -87,26 +85,146 @@ def write_deploy_log_file(
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form.get('username')
-        password = request.form.get('password').encode('utf-8')
+        username = (request.form.get('username') or '').strip()
+        password_raw = request.form.get('password') or ''
+        password = password_raw.encode('utf-8')
+
+        if not username or not password_raw:
+            write_deploy_log_file(
+                log_id="auth-login",
+                level="WARN",
+                event="login_failed",
+                message="Gagal login: username atau password kosong.",
+                ip=request.remote_addr,
+            )
+            flash('Username dan password wajib diisi!', 'error')
+            return render_template('login.html')
 
         user = User.query.filter_by(username=username).first()
 
         # Pengecekan password menggunakan bcrypt
         if user and bcrypt.checkpw(password, user.password_hash.encode('utf-8')):
             login_user(user)
+            write_deploy_log_file(
+                log_id=f"auth-{user.id}",
+                level="INFO",
+                event="login_success",
+                message=f"User '{user.username}' berhasil login.",
+                user_id=user.id,
+                ip=request.remote_addr,
+            )
             return redirect(url_for('deployment'))
         else:
+            write_deploy_log_file(
+                log_id="auth-login",
+                level="WARN",
+                event="login_failed",
+                message=f"Percobaan login gagal untuk username '{username}'.",
+                ip=request.remote_addr,
+            )
             flash('Username atau password salah!', 'error')
 
     return render_template('login.html')
 
 
+@app.route('/register', methods=['POST'])
+def register():
+    username = (request.form.get('username') or '').strip()
+    password = request.form.get('password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if not username or not password or not confirm_password:
+        write_deploy_log_file(
+            log_id="auth-register",
+            level="WARN",
+            event="register_failed",
+            message="Gagal registrasi: ada kolom yang kosong.",
+            ip=request.remote_addr,
+        )
+        flash('Semua kolom wajib diisi!', 'error')
+        return redirect(url_for('login'))
+
+    errors = []
+    if len(password) < 8:
+        errors.append("minimal 8 karakter")
+    if not re.search(r'[A-Z]', password):
+        errors.append("huruf besar (A-Z)")
+    if not re.search(r'[a-z]', password):
+        errors.append("huruf kecil (a-z)")
+    if not re.search(r'\d', password):
+        errors.append("angka (0-9)")
+    if not re.search(r'[^A-Za-z0-9]', password):
+        errors.append("simbol (!@#$%^&*, dll.)")
+
+    if errors:
+        detail = ", ".join(errors)
+        write_deploy_log_file(
+            log_id="auth-register",
+            level="WARN",
+            event="register_failed",
+            message=f"Gagal registrasi '{username}': password belum memenuhi syarat ({detail}).",
+            ip=request.remote_addr,
+        )
+        flash(f'Password belum kuat! Wajib mengandung: {detail}.', 'error')
+        return redirect(url_for('login'))
+
+    if password != confirm_password:
+        write_deploy_log_file(
+            log_id="auth-register",
+            level="WARN",
+            event="register_failed",
+            message=f"Gagal registrasi '{username}': konfirmasi password tidak cocok.",
+            ip=request.remote_addr,
+        )
+        flash('Konfirmasi password tidak cocok!', 'error')
+        return redirect(url_for('login'))
+
+    if User.query.filter_by(username=username).first():
+        write_deploy_log_file(
+            log_id="auth-register",
+            level="WARN",
+            event="register_failed",
+            message=f"Gagal registrasi: username '{username}' sudah digunakan.",
+            ip=request.remote_addr,
+        )
+        flash(f'Username "{username}" sudah digunakan. Silakan pilih yang lain.', 'error')
+        return redirect(url_for('login'))
+
+    hashed_pw = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    new_user = User(username=username, password_hash=hashed_pw, role='user')
+    db.session.add(new_user)
+    db.session.commit()
+
+    write_deploy_log_file(
+        log_id=f"auth-{new_user.id}",
+        level="INFO",
+        event="register_success",
+        message=f"Akun baru '{username}' berhasil didaftarkan.",
+        user_id=new_user.id,
+        ip=request.remote_addr,
+    )
+    flash('Akun berhasil dibuat! Silakan login dengan akun baru Anda.', 'success')
+    return redirect(url_for('login'))
+
+
 @app.route('/logout')
 @login_required
 def logout():
+    user_id = current_user.id
+    username = current_user.username
     logout_user()
-    return redirect(url_for('index'))
+
+    write_deploy_log_file(
+        log_id=f"auth-{user_id}",
+        level="INFO",
+        event="logout_success",
+        message=f"User '{username}' berhasil logout.",
+        user_id=user_id,
+        ip=request.remote_addr,
+    )
+    flash('Anda telah berhasil logout.', 'success')
+    return redirect(url_for('login'))
+
 
 # --- RUTE LANDING PAGE (PUBLIK) ---
 @app.route('/')
@@ -511,23 +629,41 @@ def _strip_ansi(text: str) -> str:
     """Bersihkan kode warna/kontrol ANSI dari output terminal interaktif."""
     return re.sub(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])", "", text)
 
+def _inspect_env_step(step: str) -> tuple[bool, str, list[str]]:
+    """
+    Mendeteksi apakah step merupakan perintah pembuatan .env.
+    Mengembalikan: (is_env_step, teks_log_tersensor, daftar_env_keys)
+    """
+    match = re.match(r"^printf\s+'%s'\s+'(.*)'\s*>\s*(?:\./)?\.env$", step, re.DOTALL)
+    if not match:
+        return False, step, []
+
+    # Kembalikan escape '\'' menjadi ' agar parsing akurat
+    raw_env = match.group(1).replace("'\\''", "'")
+    env_keys = []
+    for line in raw_env.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key = line.split("=", 1)[0].strip()
+        if key and key not in env_keys:
+            env_keys.append(key)
+
+    return True, "Sedang membuat .env...", env_keys
+
 def _run_command_steps(
     ssh: paramiko.SSHClient,
     deploy_log: DeploymentLog,
     command: str,
     timeout: int = 300,
-) -> tuple[bool, int, str]:
-    """
-    Menjalankan setiap bagian command (dipisah '&&') di SATU sesi shell (invoke_shell)
-    yang sama, sehingga cd dan source venv/bin/activate otomatis terbawa.
-    """
+) -> tuple[bool, int, str, list[str]]:
     steps = [step.strip() for step in command.split("&&") if step.strip()]
     total = len(steps)
+    collected_env_keys: list[str] = []
 
     shell = ssh.invoke_shell(term="dumb", width=200, height=50)
     shell.settimeout(5)
 
-    # Buang banner/welcome message awal VPS
     import time
     time.sleep(0.5)
     while shell.recv_ready():
@@ -535,7 +671,13 @@ def _run_command_steps(
 
     try:
         for idx, step in enumerate(steps, start=1):
-            msg_start = f"[{idx}/{total}] Menjalankan: {step}"
+            is_env, display_step, step_env_keys = _inspect_env_step(step)
+            if is_env and step_env_keys:
+                collected_env_keys.extend(
+                    k for k in step_env_keys if k not in collected_env_keys
+                )
+
+            msg_start = f"[{idx}/{total}] {display_step}" if is_env else f"[{idx}/{total}] Menjalankan: {display_step}"
             deploy_log.message = msg_start
             _append_stdout(deploy_log, msg_start)
             db.session.commit()
@@ -548,7 +690,6 @@ def _run_command_steps(
                 total_steps=total,
             )
 
-            # Kirim command + penanda unik beserta exit code ($?)
             marker = f"__DEPLOYIN_DONE_{uuid6.uuid7().hex[:8]}__"
             shell.send(f"{step}; echo {marker}:$?\n")
 
@@ -561,7 +702,6 @@ def _run_command_steps(
                 if shell.recv_ready():
                     chunk = shell.recv(65535).decode("utf-8", errors="replace")
                     buffer += chunk
-                    # Cari penanda hasil di baris sendiri (bukan echo perintah yang kita kirim)
                     for line in buffer.splitlines():
                         clean_line = _strip_ansi(line).strip()
                         if clean_line.startswith(f"{marker}:"):
@@ -575,7 +715,7 @@ def _run_command_steps(
                     time.sleep(0.1)
 
             if exit_code is None:
-                err_msg = f"Timeout ({timeout}s) menunggu selesai: {step}"
+                err_msg = f"Timeout ({timeout}s) menunggu selesai: {display_step}"
                 _append_stdout(deploy_log, err_msg)
                 db.session.commit()
                 write_deploy_log_file(
@@ -585,19 +725,24 @@ def _run_command_steps(
                     message=err_msg,
                     step=idx,
                 )
-                return False, 124, err_msg
+                return False, 124, err_msg, collected_env_keys
 
-            # Rapikan output: hapus baris command echo & baris marker
-            clean_lines = []
-            for line in _strip_ansi(buffer).splitlines():
-                stripped = line.strip()
-                if not stripped:
-                    continue
-                if marker in stripped:
-                    continue
-                clean_lines.append(stripped)
+            # Jika step adalah .env, JANGAN cetak isi buffer agar echo secret tidak bocor
+            if is_env:
+                if exit_code == 0:
+                    keys_info = ", ".join(step_env_keys) if step_env_keys else "-"
+                    output_text = f"File .env berhasil dibuat (keys: {keys_info})."
+                else:
+                    output_text = "Gagal membuat file .env (output disensor demi keamanan)."
+            else:
+                clean_lines = []
+                for line in _strip_ansi(buffer).splitlines():
+                    stripped = line.strip()
+                    if not stripped or marker in stripped:
+                        continue
+                    clean_lines.append(stripped)
+                output_text = "\n".join(clean_lines).strip()
 
-            output_text = "\n".join(clean_lines).strip()
             if output_text:
                 _append_stdout(deploy_log, output_text)
                 db.session.commit()
@@ -612,7 +757,7 @@ def _run_command_steps(
 
             if exit_code != 0:
                 err_msg = output_text or f"Command gagal dengan exit code {exit_code}"
-                msg_fail = f"[{idx}/{total}] Gagal (exit {exit_code}): {step}"
+                msg_fail = f"[{idx}/{total}] Gagal (exit {exit_code}): {display_step}"
                 deploy_log.message = msg_fail
                 _append_stdout(deploy_log, msg_fail)
                 db.session.commit()
@@ -624,9 +769,9 @@ def _run_command_steps(
                     step=idx,
                     exit_code=exit_code,
                 )
-                return False, exit_code, err_msg
+                return False, exit_code, err_msg, collected_env_keys
 
-            msg_ok = f"[{idx}/{total}] Selesai: {step}"
+            msg_ok = f"[{idx}/{total}] Selesai: {display_step}"
             deploy_log.message = msg_ok
             _append_stdout(deploy_log, msg_ok)
             db.session.commit()
@@ -639,7 +784,7 @@ def _run_command_steps(
                 exit_code=exit_code,
             )
 
-        return True, 0, ""
+        return True, 0, "", collected_env_keys
     finally:
         shell.close()
 
@@ -935,7 +1080,7 @@ def _run_deploy_worker(
                 )
 
                 # 1. Menjalankan command deploy secara bertahap via SSH
-                ok, exit_code, err_msg = _run_command_steps(ssh, deploy_log, command)
+                ok, exit_code, err_msg, env_keys = _run_command_steps(ssh, deploy_log, command)
                 if not ok:
                     deploy_log.status = "failed"
                     deploy_log.exit_code = exit_code
@@ -1004,6 +1149,7 @@ def _run_deploy_worker(
                     host_vps=deploy_log.host_vps,
                     domain=deploy_log.domain,
                     port=deploy_log.port,
+                    env_keys=json.dumps(env_keys) if env_keys else None,
                     commits=[latest_sha] if latest_sha else [],
                     current_index=0,
                 )
@@ -1983,7 +2129,7 @@ def delete_user(id):
 
     return redirect(url_for('manage_users'))
 
-@app.route('/kirim-feedback', methods=['GET', 'POST'])
+@app.route('/feedbacks', methods=['GET', 'POST'])
 @login_required
 def kirim_feedback():
     if request.method == 'POST':
