@@ -147,6 +147,12 @@ Jika proyek ini bermanfaat untukmu, pertimbangkan untuk memberikan **Star** di r
 
 ---
 
+## Lisensi
+
+Proyek ini dirilis di bawah lisensi **MIT** — silakan lihat file [LICENSE](LICENSE) untuk detail lengkapnya.
+
+---
+
 <div align="center">
   Dibuat oleh <strong>Abil Fadli Ahmad</strong>
 </div>
