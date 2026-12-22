@@ -5,16 +5,20 @@ from flask_login import UserMixin
 import os # Tambahkan ini di atas
 from datetime import datetime, timezone
 import uuid6
+from dotenv import load_dotenv
 
 # Inisialisasi Flask
 app = Flask(__name__)
+
+# Memuat variabel dari file .env ke os.environ
+load_dotenv()
 
 # Gunakan database SQLite yang disimpan di folder yang sama dengan aplikasi
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))  # ✅
 
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(BASE_DIR, 'deployin.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or 'kunci_rahasia_anda_di_sini'
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
 
 db = SQLAlchemy(app)
 
