@@ -65,7 +65,7 @@ def write_deploy_log_file(
     ts = datetime.now(timezone.utc).isoformat()
 
     record = {
-        "name": "deployin",
+        "system": "Deployin",
         "timestamp": ts,
         "level": level.upper(),
         "service": "deployin",
@@ -1153,6 +1153,7 @@ def _run_deploy_worker(
                     env_keys=json.dumps(env_keys) if env_keys else None,
                     commits=[latest_sha] if latest_sha else [],
                     current_index=0,
+                    last_updated_at= datetime.now(timezone.utc)
                 )
                 db.session.add(deployment_target)
 
@@ -2252,8 +2253,7 @@ def init_database():
                 Template(
                     technology='Python Flask (Gunicorn)',
                     default_command=(
-                        'mkdir -p {application_path} && '   
-                        'git clone {github_link} {application_path} && '
+                        'if [ -d {application_path}/.git ]; then echo "Folder sudah ada, menjalankan git pull..."; git -C {application_path} pull --ff-only; else mkdir -p {application_path}; git clone {github_link} {application_path}; fi && '
                         'cd {application_path} && '
                         '{env} '
                         'sudo apt update && '
@@ -2278,7 +2278,6 @@ def init_database():
 
             # 6. Simpan semua data sekaligus ke database
             db.session.commit()
-            print(f"Data awal berhasil dibuat! Admin dan {len(daftar_nama)} user telah ditambahkan.")
         else:
             print("Database sudah berisi data. Melewati proses seeding.")
 
