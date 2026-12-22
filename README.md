@@ -6,6 +6,7 @@
 
 Deploy aplikasi dari repositori GitHub ke VPS sendiri secara otomatis — lengkap dengan konfigurasi **systemd**, **Nginx reverse proxy**, manajemen `.env` aman, **update & rollback**, serta integrasi **Grafana Cloud Loki**.
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-deployin.tebaslahandev.my.id-0ea5e9?style=for-the-badge&logo=google-chrome&logoColor=white)](http://deployin.tebaslahandev.my.id)
 [![GitHub](https://img.shields.io/badge/GitHub-AbilFadliAhmad%2FDeployIn-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/AbilFadliAhmad/DeployIn)
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
