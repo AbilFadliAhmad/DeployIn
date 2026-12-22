@@ -65,6 +65,7 @@ def write_deploy_log_file(
     ts = datetime.now(timezone.utc).isoformat()
 
     record = {
+        "name": "deployin",
         "timestamp": ts,
         "level": level.upper(),
         "service": "deployin",
