@@ -5,3 +5,4 @@ paramiko==3.4.0
 bcrypt==4.1.2
 uuid6
 python-dotenv
+requests

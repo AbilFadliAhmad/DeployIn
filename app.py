@@ -17,6 +17,11 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlparse, urlunparse
 import threading
+from loki_shipper import LokiFileShipper
+from dotenv import load_dotenv
+
+# Inisialisasi Env
+load_dotenv()
 
 # Validasi port kritis yang tidak boleh digunakan untuk deployment
 PORT_KRITIS = {
@@ -65,7 +70,6 @@ def write_deploy_log_file(
     ts = datetime.now(timezone.utc).isoformat()
 
     record = {
-        "system": "Deployin",
         "timestamp": ts,
         "level": level.upper(),
         "service": "deployin",
@@ -2282,6 +2286,16 @@ def init_database():
             print("Database sudah berisi data. Melewati proses seeding.")
 
 init_database()
+
+if os.environ.get("LOKI_URL") and os.environ.get("LOKI_API_KEY"):
+    loki_shipper = LokiFileShipper(
+        log_file="logs/deploy.log",  # sesuaikan path file write_deploy_log_file kamu
+        loki_url=os.environ.get("LOKI_URL"), # type: ignore
+        username=os.environ.get("LOKI_USER"),
+        password=os.environ.get("LOKI_API_KEY"),
+        labels={"job": "Deployin", "env": "production"},
+    )
+    loki_shipper.start()
 
 
 # --- JALANKAN APLIKASI & AUTO SETUP DATABASE ---
