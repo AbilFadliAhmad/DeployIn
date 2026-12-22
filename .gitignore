@@ -5,6 +5,9 @@ venv
 ENV
 .env
 
+# Logs
+logs/
+
 # Cache Python
 __pycache__/
 *.pyc
