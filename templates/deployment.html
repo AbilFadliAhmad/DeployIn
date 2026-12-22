@@ -694,7 +694,6 @@
             const input         = document.getElementById('teknologiInput');
             const hidden        = document.getElementById('teknologi');
             const btn           = document.getElementById('teknologiBtn');
-            const arrow         = document.getElementById('teknologiArrow');
             const dropdown      = document.getElementById('teknologiDropdown');
             const list          = document.getElementById('teknologiList');
             const commandBox    = document.getElementById('commandBox');
@@ -706,11 +705,9 @@
             // ── Dropdown buka/tutup ──
             function openDropdown()  {
                 dropdown.classList.remove('hidden');
-                arrow.style.transform = 'rotate(180deg)';
             }
             function closeDropdown() {
                 dropdown.classList.add('hidden');
-                arrow.style.transform = '';
                 clearHighlight();
             }
 
