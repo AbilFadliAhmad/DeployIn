@@ -56,48 +56,49 @@
 
             <!-- Jenis Laporan -->
             <div>
-                <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
-                    Jenis Laporan
-                </label>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <!-- Radio: Bug -->
-                    <label class="border-2 rounded-xl p-3.5 flex items-center space-x-2.5
-                                  cursor-pointer transition
-                                  border-gray-200 dark:border-gray-700
-                                  hover:border-red-400 dark:hover:border-red-500
-                                  has-[:checked]:border-red-500
-                                  has-[:checked]:bg-red-50
-                                  dark:has-[:checked]:border-red-400
-                                  dark:has-[:checked]:bg-red-900/20">
-                        <input type="radio" name="type" value="bug"
-                               class="w-4 h-4 text-red-600 focus:ring-red-500"
-                               checked>
-                        <span class="flex items-center space-x-2 text-sm font-medium
-                                     text-gray-700 dark:text-gray-200">
-                            <i data-lucide="bug" class="w-4 h-4 text-red-500 dark:text-red-400"></i>
-                            <span>Lapor Bug</span>
-                        </span>
-                    </label>
+    <label class="block text-sm font-semibold mb-2 text-gray-700 dark:text-gray-300">
+        Jenis Laporan
+    </label>
 
-                    <!-- Radio: Saran -->
-                    <label class="border-2 rounded-xl p-3.5 flex items-center space-x-2.5
-                                  cursor-pointer transition
-                                  border-gray-200 dark:border-gray-700
-                                  hover:border-blue-500 dark:hover:border-blue-400
-                                  has-[:checked]:border-blue-600
-                                  has-[:checked]:bg-blue-50
-                                  dark:has-[:checked]:border-blue-400
-                                  dark:has-[:checked]:bg-blue-900/30">
-                        <input type="radio" name="type" value="saran"
-                               class="w-4 h-4 text-blue-600 focus:ring-blue-500">
-                        <span class="flex items-center space-x-2 text-sm font-medium
-                                     text-gray-700 dark:text-gray-200">
-                            <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500 dark:text-amber-400"></i>
-                            <span>Saran Fitur</span>
-                        </span>
-                    </label>
-                </div>
-            </div>
+    <div 
+        class="grid grid-cols-2 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700/70 gap-1"
+        role="radiogroup" aria-label="Jenis Laporan">
+
+            <!-- Tab: Bug -->
+            <label class="relative flex items-center justify-center gap-2
+                        py-2.5 px-3 rounded-lg cursor-pointer select-none
+                        text-sm font-medium text-gray-500 dark:text-gray-400
+                        hover:text-gray-800 dark:hover:text-gray-200
+                        transition-all duration-200
+                        has-[:checked]:bg-white dark:has-[:checked]:bg-gray-900
+                        has-[:checked]:text-red-600 dark:has-[:checked]:text-red-400
+                        has-[:checked]:font-semibold
+                        has-[:checked]:shadow-sm
+                        has-[:checked]:ring-1 has-[:checked]:ring-gray-200/80
+                        dark:has-[:checked]:ring-gray-700">
+                <input type="radio" name="type" value="bug" class="sr-only" checked>
+                <i data-lucide="bug" class="w-4 h-4 flex-shrink-0"></i>
+                <span>Lapor Bug</span>
+            </label>
+
+            <!-- Tab: Saran -->
+            <label class="relative flex items-center justify-center gap-2
+                        py-2.5 px-3 rounded-lg cursor-pointer select-none
+                        text-sm font-medium text-gray-500 dark:text-gray-400
+                        hover:text-gray-800 dark:hover:text-gray-200
+                        transition-all duration-200
+                        has-[:checked]:bg-white dark:has-[:checked]:bg-gray-900
+                        has-[:checked]:text-blue-600 dark:has-[:checked]:text-blue-400
+                        has-[:checked]:font-semibold
+                        has-[:checked]:shadow-sm
+                        has-[:checked]:ring-1 has-[:checked]:ring-gray-200/80
+                        dark:has-[:checked]:ring-gray-700">
+                <input type="radio" name="type" value="saran" class="sr-only">
+                <i data-lucide="lightbulb" class="w-4 h-4 flex-shrink-0"></i>
+                <span>Saran Fitur</span>
+            </label>
+        </div>
+    </div>
 
             <!-- Pesan -->
             <div>

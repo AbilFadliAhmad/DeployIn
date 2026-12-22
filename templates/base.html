@@ -20,12 +20,15 @@
         };
     </script>
 
+    <!-- [2] ANTI-FLASH: jalan SEBELUM Tailwind render -->
     <script>
-        (function () {
-            const stored = localStorage.getItem('deployin_theme');
+        (function() {
+            const saved = localStorage.getItem('deployin_theme');
             const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (stored === 'dark' || (!stored && prefersDark)) {
+            if (saved === 'dark' || (!saved && prefersDark)) {
                 document.documentElement.classList.add('dark');
+            } else if (!saved) {
+                document.documentElement.classList.remove('dark');
             }
         })();
     </script>
@@ -138,7 +141,7 @@
                 </a>
                 {% endif %}
 
-                <a href="/kirim-feedback"
+                <a href="/feedbacks"
                    class="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-sm font-medium
                           transition text-gray-700 dark:text-gray-300
                           hover:bg-gray-100 dark:hover:bg-gray-800

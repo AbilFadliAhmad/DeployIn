@@ -5,24 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Deployin</title>
 
-    <!-- ANTI-FLASH (default DARK, sama seperti landing) -->
+    <!-- [2] ANTI-FLASH: jalan SEBELUM Tailwind render -->
     <script>
         (function() {
             const saved = localStorage.getItem('deployin_theme');
-            if (saved !== 'light') {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (saved === 'dark' || (!saved && prefersDark)) {
                 document.documentElement.classList.add('dark');
+            } else if (!saved) {
+                document.documentElement.classList.remove('dark');
             }
         })();
     </script>
-
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>tailwind.config = { darkMode: 'class' };</script>
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 </head>
 
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const isDark = document.documentElement.classList.contains('dark');
+                const messages = {{ messages|tojson }};
+
+                (async () => {
+                    for (const [category, message] of messages) {
+                        const isSuccess = category === 'success';
+                        await Swal.fire({
+                            icon: isSuccess ? 'success' : 'error',
+                            title: isSuccess ? 'Berhasil!' : 'Oops!',
+                            text: message,
+                            confirmButtonText: 'OK',
+                            confirmButtonColor: isSuccess ? '#10b981' : '#ef4444',
+                            background: isDark ? '#0f172a' : '#ffffff',
+                            color: isDark ? '#f1f5f9' : '#0f172a',
+                        });
+                    }
+                })();
+            });
+        </script>
+    {% endif %}
+{% endwith %}
+
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans
              antialiased min-h-screen flex items-center justify-center p-4 relative
-             overflow-hidden transition-colors duration-300">
+             transition-colors duration-300">
 
     <!-- ✨ BACKGROUND GEOMETRI: dot-grid + radial fade -->
     <svg class="absolute inset-0 w-full h-full text-slate-400 dark:text-slate-600
@@ -100,25 +129,6 @@
                 </button>
             </div>
 
-            <!-- Flash messages -->
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="mb-4 flex items-start gap-2.5 p-3 rounded-lg border-l-4 text-sm
-                                    {% if category == 'success' %}
-                                        bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-300
-                                    {% else %}
-                                        bg-red-50 dark:bg-red-950/40 border-red-500 text-red-800 dark:text-red-300
-                                    {% endif %}"
-                             role="alert">
-                            <i data-lucide="{% if category == 'success' %}check-circle{% else %}alert-circle{% endif %}"
-                               class="w-4 h-4 flex-shrink-0 mt-0.5"></i>
-                            <span>{{ message }}</span>
-                        </div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-
             <!-- LOGIN FORM -->
             <form id="loginForm" action="/login" method="POST" class="space-y-4">
                 <div>
@@ -126,26 +136,31 @@
                     <div class="relative">
                         <i data-lucide="user" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
                         <input type="text" name="username" placeholder="Masukkan username" autocomplete="username"
-                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
-                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
-                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
+                            class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                    bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                    focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
                     </div>
                 </div>
                 <div>
                     <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Password</label>
                     <div class="relative">
                         <i data-lucide="lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
-                        <input type="password" name="password" placeholder="••••••••" autocomplete="current-password"
-                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
-                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
-                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
+                        <input type="password" id="loginPassword" name="password" placeholder="••••••••" autocomplete="current-password"
+                            class="w-full pl-10 pr-10 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                    bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                    focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
+                        <button type="button" onclick="togglePassword('loginPassword', this)"
+                                aria-label="Tampilkan atau sembunyikan password"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
                     </div>
                 </div>
                 <button type="submit"
                         class="w-full inline-flex items-center justify-center gap-2
-                               bg-slate-900 dark:bg-white text-white dark:text-slate-900
-                               hover:bg-slate-800 dark:hover:bg-slate-200
-                               font-semibold py-3 rounded-lg transition-all">
+                            bg-slate-900 dark:bg-white text-white dark:text-slate-900
+                            hover:bg-slate-800 dark:hover:bg-slate-200
+                            font-semibold py-3 rounded-lg transition-all">
                     Masuk
                     <i data-lucide="arrow-right" class="w-4 h-4"></i>
                 </button>
@@ -158,36 +173,71 @@
                     <div class="relative">
                         <i data-lucide="user" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
                         <input type="text" name="username" placeholder="Pilih username" autocomplete="username"
-                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
-                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
-                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
+                            class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                    bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                    focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required>
                     </div>
                 </div>
+
                 <div>
                     <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Password</label>
                     <div class="relative">
                         <i data-lucide="lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
-                        <input type="password" name="password" placeholder="Minimal 6 karakter" autocomplete="new-password"
-                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
-                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
-                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required minlength="6">
+                        <input type="password" id="regPassword" name="password" placeholder="Minimal 8 karakter" autocomplete="new-password"
+                            class="w-full pl-10 pr-10 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                    bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                    focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required minlength="8">
+                        <button type="button" onclick="togglePassword('regPassword', this)"
+                                aria-label="Tampilkan atau sembunyikan password"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Indikator Kekuatan Password -->
+                    <div id="strengthWrapper" class="mt-2.5 space-y-2 hidden">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-500 dark:text-slate-400 font-medium">Kekuatan sandi:</span>
+                            <span id="strengthLabel" class="font-bold">Lemah</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div id="strengthBar" class="h-full w-0 rounded-full transition-all duration-300"></div>
+                        </div>
+                        <ul class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <li id="ruleLength" class="flex items-center gap-1.5"><span>○</span> Minimal 8 karakter</li>
+                            <li id="ruleUpper"  class="flex items-center gap-1.5"><span>○</span> Huruf besar (A-Z)</li>
+                            <li id="ruleLower"  class="flex items-center gap-1.5"><span>○</span> Huruf kecil (a-z)</li>
+                            <li id="ruleNumber" class="flex items-center gap-1.5"><span>○</span> Angka (0-9)</li>
+                            <li id="ruleSymbol" class="flex items-center gap-1.5 col-span-2"><span>○</span> Simbol (!@#$%^&amp;*, dll.)</li>
+                        </ul>
                     </div>
                 </div>
+
                 <div>
                     <label class="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Konfirmasi Password</label>
                     <div class="relative">
                         <i data-lucide="lock" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
-                        <input type="password" name="confirm_password" placeholder="Ulangi password" autocomplete="new-password"
-                               class="w-full pl-10 pr-4 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
-                                      bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
-                                      focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required minlength="6">
+                        <input type="password" id="regConfirmPassword" name="confirm_password" placeholder="Ulangi password" autocomplete="new-password"
+                            class="w-full pl-10 pr-10 py-3 text-sm border border-slate-200 dark:border-slate-700 rounded-lg
+                                    bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder:text-slate-400
+                                    focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500 transition" required minlength="8">
+                        <button type="button" onclick="togglePassword('regConfirmPassword', this)"
+                                aria-label="Tampilkan atau sembunyikan konfirmasi password"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
                     </div>
+                    <p id="matchError" class="text-[11px] text-red-500 dark:text-red-400 mt-1 hidden">
+                        Konfirmasi password belum sama.
+                    </p>
                 </div>
-                <button type="submit"
+
+                <button type="submit" id="btnRegister" disabled
                         class="w-full inline-flex items-center justify-center gap-2
-                               bg-slate-900 dark:bg-white text-white dark:text-slate-900
-                               hover:bg-slate-800 dark:hover:bg-slate-200
-                               font-semibold py-3 rounded-lg transition-all">
+                            bg-slate-900 dark:bg-white text-white dark:text-slate-900
+                            hover:bg-slate-800 dark:hover:bg-slate-200
+                            disabled:opacity-50 disabled:cursor-not-allowed
+                            font-semibold py-3 rounded-lg transition-all">
                     Daftar Akun
                     <i data-lucide="user-plus" class="w-4 h-4"></i>
                 </button>
@@ -262,6 +312,8 @@
             tabRegister.classList.remove(...ACTIVE, ...INACTIVE);
             (isLogin ? tabLogin : tabRegister).classList.add(...ACTIVE);
             (isLogin ? tabRegister : tabLogin).classList.add(...INACTIVE);
+            loginForm.reset();
+            registerForm.reset();
         }
 
         tabLogin.addEventListener('click',    () => setTab('login'));
@@ -269,6 +321,92 @@
 
         // Buka tab register jika URL ?tab=register
         if (new URLSearchParams(location.search).get('tab') === 'register') setTab('register');
+
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            btn.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        const regPassword        = document.getElementById('regPassword');
+        const regConfirmPassword = document.getElementById('regConfirmPassword');
+        const btnRegister        = document.getElementById('btnRegister');
+        const strengthWrapper    = document.getElementById('strengthWrapper');
+        const strengthLabel      = document.getElementById('strengthLabel');
+        const strengthBar        = document.getElementById('strengthBar');
+        const matchError         = document.getElementById('matchError');
+
+        function updateRuleUI(id, passed) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const icon = el.querySelector('span');
+            if (passed) {
+                icon.innerText = '✓';
+                el.className = el.className
+                    .replace('text-slate-500 dark:text-slate-400', '')
+                    .trim() + ' text-emerald-600 dark:text-emerald-400 font-medium';
+            } else {
+                icon.innerText = '○';
+                el.className = el.className
+                    .replace('text-emerald-600 dark:text-emerald-400 font-medium', '')
+                    .trim() + ' text-slate-500 dark:text-slate-400';
+            }
+        }
+
+        function validateRegisterPassword() {
+            const val     = regPassword.value;
+            const confirm = regConfirmPassword.value;
+
+            const rules = {
+                length: val.length >= 8,
+                upper:  /[A-Z]/.test(val),
+                lower:  /[a-z]/.test(val),
+                number: /\d/.test(val),
+                symbol: /[^A-Za-z0-9]/.test(val),
+            };
+
+            strengthWrapper.classList.toggle('hidden', val.length === 0);
+
+            updateRuleUI('ruleLength', rules.length);
+            updateRuleUI('ruleUpper',  rules.upper);
+            updateRuleUI('ruleLower',  rules.lower);
+            updateRuleUI('ruleNumber', rules.number);
+            updateRuleUI('ruleSymbol', rules.symbol);
+
+            const score = Object.values(rules).filter(Boolean).length;
+
+            if (score <= 2) {
+                strengthLabel.innerText = 'Lemah';
+                strengthLabel.className = 'font-bold text-red-500 dark:text-red-400';
+                strengthBar.className   = 'h-full rounded-full transition-all duration-300 bg-red-500';
+                strengthBar.style.width = `${(score / 5) * 100}%`;
+            } else if (score <= 4) {
+                strengthLabel.innerText = 'Sedang';
+                strengthLabel.className = 'font-bold text-amber-500 dark:text-amber-400';
+                strengthBar.className   = 'h-full rounded-full transition-all duration-300 bg-amber-500';
+                strengthBar.style.width = `${(score / 5) * 100}%`;
+            } else {
+                strengthLabel.innerText = 'Kuat';
+                strengthLabel.className = 'font-bold text-emerald-600 dark:text-emerald-400';
+                strengthBar.className   = 'h-full rounded-full transition-all duration-300 bg-emerald-500';
+                strengthBar.style.width = '100%';
+            }
+
+            const isStrong = score === 5;
+            const isMatch  = confirm.length > 0 && val === confirm;
+
+            matchError.classList.toggle('hidden', confirm.length === 0 || isMatch);
+            btnRegister.disabled = !(isStrong && isMatch);
+        }
+
+        if (regPassword && regConfirmPassword) {
+            regPassword.addEventListener('input', validateRegisterPassword);
+            regConfirmPassword.addEventListener('input', validateRegisterPassword);
+        }
     </script>
 </body>
 </html>

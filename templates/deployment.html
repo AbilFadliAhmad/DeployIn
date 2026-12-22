@@ -29,7 +29,7 @@
                         class="absolute right-2 top-1/2 -translate-y-1/2
                             text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
                         aria-label="Buka daftar">
-                    <span id="teknologiArrow" class="inline-block transition-transform">▼</span>
+                    <i data-lucide="search" class="w-4 h-4"></i>
                 </button>
                 <!-- id tetap "teknologi" agar JS lama tetap kompatibel -->
                 <input type="hidden" id="teknologi" required>
@@ -436,7 +436,7 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        btnCloseGithubModal.onclick = () => githubModal.classList.add('hidden');
+        btnCloseGithubModal.onclick = () => windows.location.href = "/dashboard";
 
         let envDataString = '';
         let isProcessing  = false;
