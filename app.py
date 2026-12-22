@@ -2246,21 +2246,6 @@ def init_database():
             admin = User(username='admin', password_hash=hashed_pw, role='admin', id=id_admin)
             db.session.add(admin)
 
-            # 3. Daftar nama user yang ingin ditambahkan
-            daftar_nama = [
-                'abdul', 'wildan', 'galang', 'fadli', 'mukaim', 'fachrul',
-                'satrio', 'huda', 'alana', 'yafi', 'alfan', 'bayu',
-                'riswan', 'ilham', 'fardhan', 'ridho', 'leo', 'abrar'
-            ]
-
-            # 4. Looping untuk membuat object User secara massal
-            for nama in daftar_nama:
-                baru = User()
-                baru.username = nama
-                baru.password_hash = hashed_pw
-                baru.role = 'user'
-                db.session.add(baru)
-
             # 5. Buat Template Global
             templates = [
                 Template(
